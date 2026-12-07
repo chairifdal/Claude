@@ -27,6 +27,9 @@ Stack: **GitHub → Vercel (Next.js 14) + Supabase (Postgres, Auth, Realtime, RL
   - Kalau dimatikan, periode memakai bulan kalender. Beranda, Analisis, dan Anggaran mengikuti periode ini; tagihan tetap memakai tanggal kalender.
 - **Anggaran** per periode per kategori, termasuk "aman dipakai per hari".
 - **Sesuaikan saldo**: ketik saldo sesuai m-banking, lalu selisihnya dicatat sebagai penyesuaian (tidak masuk grafik maupun anggaran).
+- **Impor mutasi Bank Jago (PDF)**: buka akun → *Impor mutasi* → pilih PDF *Pocket Transactions History* dari aplikasi Jago. File dibaca di HP (tidak diunggah). Pembayaran QRIS/biaya menjadi pengeluaran, transfer masuk menjadi pemasukan, perpindahan antar-pocket menjadi transfer bila nama pocket-nya ada sebagai akun (kalau tidak, dilewati). Kategori ditebak dari nama merchant dan catatan sebelumnya.
+  - **Anti dobel**: nomor referensi bank disimpan (`external_ref`, unik) sehingga mutasi yang sama tidak bisa tercatat dua kali; catatan manual yang mirip (jumlah & arah sama, selisih ≤ 1,5 hari) ditandai *Perlu dicek* dan tidak dicentang.
+  - Saldo berjalan di PDF dicek untuk memastikan semua baris terbaca.
 - **Ekspor CSV** dari halaman Aktivitas.
 - **Bahasa Indonesia / English** (Pengaturan → Bahasa). Cek kelengkapan terjemahan: `node scripts/check-i18n.js`.
 - Sembunyikan saldo, dan bisa dipasang di layar utama (PWA).
@@ -54,7 +57,7 @@ Warna dasar berupa CSS variable di `app/globals.css` (`:root` untuk terang, `.da
 ### 1. Supabase
 1. https://supabase.com → **New project** (region Singapore).
 2. **SQL Editor → New query** → paste seluruh isi `supabase/schema.sql` → **Run**. File ini aman dijalankan ulang.
-   Database yang sudah memakai versi awal cukup menjalankan `supabase/migrations/002_household.sql` lalu `003_fee_recurring.sql`, `004_periods_adjustments.sql` dan `005_card_due_home_widgets.sql` dan `006_avatar_photo.sql` `007_account_icon.sql`, `008_invitable_users.sql` dan `009_budget_period.sql` (berurutan; foto profil, ikon akun, dropdown pasangan).
+   Database yang sudah memakai versi awal cukup menjalankan `supabase/migrations/002_household.sql` lalu `003_fee_recurring.sql`, `004_periods_adjustments.sql` dan `005_card_due_home_widgets.sql` dan `006_avatar_photo.sql` `007_account_icon.sql`, `008_invitable_users.sql`, `009_budget_period.sql`, `010_investment_instrument.sql` dan `011_import_ref.sql` (berurutan; foto profil, ikon akun, dropdown pasangan).
 3. **Authentication → URL Configuration**: isi *Site URL* dengan URL Vercel kamu (mis. `https://kantong-kita.vercel.app`) dan tambahkan `https://kantong-kita.vercel.app/auth/callback` ke *Redirect URLs*.
 4. (Opsional) Kalau tidak ingin konfirmasi email: **Authentication → Providers → Email → matikan "Confirm email"**.
 5. **Project Settings → API**: salin *Project URL* dan *anon / publishable key*.

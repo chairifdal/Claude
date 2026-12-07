@@ -21,5 +21,5 @@ export function middleware(request) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|icons|manifest.webmanifest|favicon.ico|.*\\.(?:png|svg|ico)$).*)"],
+  matcher: ["/((?!_next/static|_next/image|icons|manifest.webmanifest|favicon.ico|.*\\.(?:png|svg|ico|mjs)$).*)"],
 };
