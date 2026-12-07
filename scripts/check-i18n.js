@@ -7,7 +7,7 @@ const root = path.join(__dirname, "..");
 const files = [];
 (function walk(d) {
   for (const f of fs.readdirSync(d)) {
-    if (["node_modules", ".next", ".claude", ".taste-skill"].includes(f)) continue;
+    if (["node_modules", ".next", ".claude", ".taste-skill", "public"].includes(f)) continue;
     const p = path.join(d, f);
     if (fs.statSync(p).isDirectory()) walk(p);
     else if (/\.(jsx?|mjs)$/.test(f)) files.push(p);

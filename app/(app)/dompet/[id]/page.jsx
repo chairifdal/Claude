@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { Pencil, UserPlus, Send, Plus, Minus, ArrowLeftRight, Crown, X, LogOut, Clock, Loader2, SlidersHorizontal, ChevronRight, Coins, RefreshCw } from "lucide-react";
+import { Pencil, UserPlus, Send, Plus, Minus, ArrowLeftRight, Crown, X, LogOut, Clock, Loader2, SlidersHorizontal, ChevronRight, Coins, RefreshCw, FileUp } from "lucide-react";
 import { useApp, useTransactions } from "@/lib/app-data";
 import { monthRange, firstName, monthLabel, formatGram } from "@/lib/format";
 import { ROLE_LABEL, ROLE_HINT, isGram } from "@/lib/constants";
@@ -125,6 +125,17 @@ export default function AccountDetail() {
               </span>
               <ChevronRight className="h-5 w-5 text-ink-mute" />
             </button>
+          )}
+
+          {canWrite && !isInvest && (
+            <Link href={`/dompet/${id}/impor`} className="card flex w-full items-center gap-3 px-4 py-3 text-left active:bg-fill">
+              <span className="grid h-[30px] w-[30px] place-items-center rounded-[8px] bg-[#FF9F0A] text-white"><FileUp className="h-[17px] w-[17px]" /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[17px]">{t("Impor mutasi")}</span>
+                <span className="block text-[13px] text-ink-soft">{t("Dari PDF riwayat transaksi Bank Jago")}</span>
+              </span>
+              <ChevronRight className="h-5 w-5 text-ink-mute" />
+            </Link>
           )}
 
           <div className="card grid grid-cols-2 divide-x divide-line p-5">
