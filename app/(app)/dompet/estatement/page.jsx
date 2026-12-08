@@ -9,7 +9,7 @@ import { Money, PageHeader, Segmented } from "@/components/ui";
 import { ImportRow, Warn } from "@/components/ImportRow";
 import { extractPdfItems } from "@/lib/pdf-text";
 import { isJagoEStatement, parseJagoEStatement } from "@/lib/importers/jago";
-import { buildEStatementPlan, isReady, matchPocketAccount, toPayload, DUP_WINDOW_MS } from "@/lib/importers/plan";
+import { buildEStatementPlan, isReady, matchPocketAccount, toPayload, keepBalancePayload, DUP_WINDOW_MS } from "@/lib/importers/plan";
 
 const CHUNK = 100;
 const MAP_KEY = "kk-jago-pocket-map";
@@ -33,7 +33,7 @@ function effect(it, accId) {
 
 export default function ImportEStatement() {
   const router = useRouter();
-  const { allAccounts, categories, supabase, t, notify, refresh, canRecord } = useApp();
+  const { allAccounts, categories, supabase, user, t, notify, refresh, canRecord } = useApp();
   const fileRef = useRef(null);
   const [stage, setStage] = useState("pick"); // pick | reading | review | saving
   const [error, setError] = useState("");
@@ -163,17 +163,22 @@ export default function ImportEStatement() {
   async function save() {
     if (!ready.length || stage === "saving") return;
     setStage("saving");
+    // Transfer ke rekening milik sendiri yang BUKAN salah satu pocket yang diimpor (mis. Jago → BCA)
+    // dapat penyesuaian "menjaga saldo": saldo rekening lawan itu dijaga terpisah, jangan ikut berubah.
+    const scope = new Set(Object.values(pocketMap).filter(Boolean));
+    const adjustIds = new Set(allAccounts.filter((a) => a.owner_id === user?.id && !scope.has(a.id)).map((a) => a.id));
     let inserted = 0;
+    const upsert = (rows) => supabase.from("transactions").upsert(rows, { onConflict: "external_ref", ignoreDuplicates: true }).select("id");
+    const fail = (error) => { setStage("review"); refresh(); notify(error.message.includes("row-level") ? t("Kamu tidak punya akses untuk akun ini") : error.message, "err"); };
     for (let i = 0; i < ready.length; i += CHUNK) {
-      const payload = ready.slice(i, i + CHUNK).map((it) => toPayload(it, it.accountId));
-      const { data: res, error: err } = await supabase.from("transactions")
-        .upsert(payload, { onConflict: "external_ref", ignoreDuplicates: true }).select("id");
-      if (err) {
-        setStage("review");
-        refresh();
-        return notify(err.message.includes("row-level") ? t("Kamu tidak punya akses untuk akun ini") : err.message, "err");
-      }
+      const chunk = ready.slice(i, i + CHUNK);
+      const { data: res, error: err } = await upsert(chunk.map((it) => toPayload(it, it.accountId)));
+      if (err) return fail(err);
       inserted += res?.length || 0;
+      const adj = chunk
+        .map((it) => keepBalancePayload(it, adjustIds, t("Penyesuaian otomatis: impor mutasi {name} (menjaga saldo)", { name: it.pocketName || "" })))
+        .filter(Boolean);
+      if (adj.length) { const { error: e2 } = await upsert(adj); if (e2) return fail(e2); }
     }
     refresh();
     notify(t("{n} transaksi diimpor", { n: inserted }));
