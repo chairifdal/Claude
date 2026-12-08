@@ -12,7 +12,7 @@ import { parseIcon } from "@/lib/brands";
 import { extractPdfItems } from "@/lib/pdf-text";
 import { isJagoEStatement, parseJagoStatement } from "@/lib/importers/jago";
 import { isBcaStatement, parseBcaStatement } from "@/lib/importers/bca";
-import { buildImportPlan, isReady, toPayload, DUP_WINDOW_MS } from "@/lib/importers/plan";
+import { buildImportPlan, isReady, toPayload, keepBalancePayload, DUP_WINDOW_MS } from "@/lib/importers/plan";
 
 const CHUNK = 100;
 const dayMonth = (d) => monthLabel(d, { day: "numeric", month: "short", year: "numeric" });
@@ -21,7 +21,7 @@ const digits = (s) => String(s || "").replace(/\D/g, "");
 export default function ImportStatement() {
   const { id } = useParams();
   const router = useRouter();
-  const { allAccounts, accounts, categories, supabase, t, notify, refresh, canRecord, loading: appLoading } = useApp();
+  const { allAccounts, accounts, categories, supabase, user, t, notify, refresh, canRecord, loading: appLoading } = useApp();
   const account = allAccounts.find((a) => a.id === id);
   const fileRef = useRef(null);
   const [stage, setStage] = useState("pick"); // pick | reading | review | saving
@@ -129,18 +129,21 @@ export default function ImportStatement() {
   async function save() {
     if (!ready.length || stage === "saving") return;
     setStage("saving");
+    // Transfer ke rekening milik sendiri (selain akun ini) dapat penyesuaian "menjaga saldo":
+    // saldo rekening lawan dijaga dari statement-nya sendiri, jangan ikut berubah oleh impor ini.
+    const adjustIds = new Set(allAccounts.filter((a) => a.owner_id === user?.id && a.id !== id).map((a) => a.id));
+    const keepNote = t("Penyesuaian otomatis: impor mutasi {name} (menjaga saldo)", { name: statement?.pocketName || account.name });
     let inserted = 0;
+    const upsert = (rows) => supabase.from("transactions").upsert(rows, { onConflict: "external_ref", ignoreDuplicates: true }).select("id");
+    const fail = (error) => { setStage("review"); refresh(); notify(error.message.includes("row-level") ? t("Kamu tidak punya akses untuk akun ini") : error.message, "err"); };
     for (let i = 0; i < ready.length; i += CHUNK) {
-      const payload = ready.slice(i, i + CHUNK).map((it) => toPayload(it, id));
+      const chunk = ready.slice(i, i + CHUNK);
       // Nomor referensi yang sudah ada dilewati diam-diam (pengaman terakhir terhadap catatan ganda)
-      const { data, error } = await supabase.from("transactions")
-        .upsert(payload, { onConflict: "external_ref", ignoreDuplicates: true }).select("id");
-      if (error) {
-        setStage("review");
-        refresh();
-        return notify(error.message.includes("row-level") ? t("Kamu tidak punya akses untuk akun ini") : error.message, "err");
-      }
+      const { data, error } = await upsert(chunk.map((it) => toPayload(it, id)));
+      if (error) return fail(error);
       inserted += data?.length || 0;
+      const adj = chunk.map((it) => keepBalancePayload(it, adjustIds, keepNote)).filter(Boolean);
+      if (adj.length) { const { error: e2 } = await upsert(adj); if (e2) return fail(e2); }
     }
     refresh();
     notify(t("{n} transaksi diimpor", { n: inserted }));
