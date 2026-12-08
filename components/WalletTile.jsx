@@ -8,8 +8,10 @@ import { Money, shade, BrandTile } from "./ui";
 import { parseIcon } from "@/lib/brands";
 import { goalProgress } from "./GoalsCard";
 
-/** Kartu kecil bergradien untuk grid Dompet (tanpa animasi geser). */
-export default function WalletTile({ account: a }) {
+/** Kartu kecil bergradien untuk grid Dompet (tanpa animasi geser).
+ *  `from` = path untuk tombol Kembali di halaman akun (mis. halaman grup ini),
+ *  supaya back dari akun kembali ke sini, bukan ke menu utama Dompet. */
+export default function WalletTile({ account: a, from }) {
   const { user, people, t } = useApp();
   const kind = ACCOUNT_KINDS[a.kind] || ACCOUNT_KINDS.bank;
   const Icon = kind.icon;
@@ -22,7 +24,7 @@ export default function WalletTile({ account: a }) {
   const bar = isCredit && limit ? Math.min(1, debt / limit) : goal ? goal.ratio : null;
 
   return (
-    <Link href={`/dompet/${a.id}`}
+    <Link href={from ? `/dompet/${a.id}?from=${encodeURIComponent(from)}` : `/dompet/${a.id}`}
       className="relative flex min-h-[148px] flex-col overflow-hidden rounded-[20px] p-4 text-white shadow-card transition active:scale-[.97]"
       style={{ background: `linear-gradient(140deg, ${shade(c, 20)} 0%, ${c} 55%, ${shade(c, -30)} 100%)` }}>
       <div className="pointer-events-none absolute -right-8 -top-10 h-28 w-28 rounded-full bg-white/[.13]" />
