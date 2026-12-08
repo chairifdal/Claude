@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Plus, Eye, EyeOff, ChevronLeft, ChevronRight, Wallet } from "lucide-react";
+import { Plus, Eye, EyeOff, ChevronLeft, ChevronRight, Wallet, FileUp } from "lucide-react";
 import { useApp } from "@/lib/app-data";
 import { ACCOUNT_GROUPS, ACCOUNT_KINDS } from "@/lib/constants";
 import { firstName } from "@/lib/format";
@@ -112,6 +112,14 @@ export default function WalletPage() {
         </section>
 
         <div className="space-y-7">
+          <Link href="/dompet/estatement" className="card flex w-full items-center gap-3 px-4 py-3 text-left active:bg-fill">
+            <span className="grid h-[30px] w-[30px] place-items-center rounded-[8px] bg-[#FF9F0A] text-white"><FileUp className="h-[17px] w-[17px]" /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[17px]">{t("Impor e-statement")}</span>
+              <span className="block text-[13px] text-ink-soft">{t("E-statement bulanan Bank Jago, semua pocket sekaligus")}</span>
+            </span>
+            <ChevronRight className="h-5 w-5 text-ink-mute" />
+          </Link>
           {accounts.length === 0 && (
             <Empty title={t("Belum ada akun")} text={t("Buat rekening, e-wallet, atau pocket tabungan.")}
               action={<button className="btn-primary h-11 text-[16px]" onClick={() => openAccount({})}>{t("Buat akun")}</button>} />
