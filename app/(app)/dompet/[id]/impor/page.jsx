@@ -1,9 +1,9 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { AlertTriangle, CheckCircle2, Copy, FileUp, Loader2, ShieldCheck } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Clock, Copy, FileUp, Loader2, ShieldCheck } from "lucide-react";
 import { useApp } from "@/lib/app-data";
-import { dateTimeLabel, formatIDR, monthLabel } from "@/lib/format";
+import { dateTimeLabel, formatIDR, monthLabel, timeLabel } from "@/lib/format";
 import { isGram } from "@/lib/constants";
 import { Money, PageHeader, Segmented } from "@/components/ui";
 import { extractPdfItems } from "@/lib/pdf-text";
@@ -85,7 +85,7 @@ export default function ImportStatement() {
     const next = { ...it, ...patch };
     // Ganti jenis: kosongkan isian yang tidak berlaku, centang otomatis kecuali "lewati"
     if (patch.action) {
-      if (patch.action !== it.action) next.categoryId = "";
+      if (patch.action !== it.action) { next.categoryId = ""; next.catByTime = false; }
       if (patch.action === "skip") next.selected = false;
       else if (it.action === "skip" && it.status !== "imported") next.selected = true;
     }
@@ -278,7 +278,7 @@ function ImportRow({ it, cats, counterAccounts, onChange }) {
                 </p>
               ) : (
                 <select className="field h-10 px-3 text-[15px]" value={it.categoryId} aria-label={t("Kategori")}
-                  onChange={(e) => onChange({ categoryId: e.target.value })}>
+                  onChange={(e) => onChange({ categoryId: e.target.value, catByTime: false })}>
                   <option value="">{t("Tanpa kategori")}</option>
                   {roots.map((r) => {
                     const kids = cats.filter((c) => c.parent_id === r.id);
@@ -294,6 +294,11 @@ function ImportRow({ it, cats, counterAccounts, onChange }) {
             </div>
           )}
 
+          {it.catByTime && it.categoryId && !locked && (it.action === "expense") && (
+            <p className="mt-2 flex items-center gap-1.5 text-[13px] text-ink-soft">
+              <Clock className="h-3.5 w-3.5" /> {t("Kategori dipilih dari jam transaksi ({time})", { time: timeLabel(it.date) })}
+            </p>
+          )}
           {it.reason === "own-unmatched" && !locked && it.action !== "transfer" && (
             <p className="mt-2 text-[13px] text-ink-soft">{t("Dari/ke rekening atas namamu sendiri. Pilih Transfer kalau rekening itu juga ada di aplikasi.")}</p>
           )}
