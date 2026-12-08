@@ -49,6 +49,9 @@ export default function AccountDetail() {
   const canWrite = isOwner || account.my_role === "editor";
   const goal = goalProgress(account);
   const isInvest = account.kind === "investment";
+  // Impor mutasi PDF hanya untuk bank yang didukung: Jago (riwayat pocket / e-statement) dan BCA
+  const importBrand = parseIcon(account.icon)?.brand?.id;
+  const canImport = importBrand === "jago" || importBrand === "bca";
   const inv = isInvest ? investStats(account, rows) : null;
   const invPct = inv?.pct !== null && inv?.pct !== undefined ? `${inv.gain >= 0 ? "+" : ""}${(Math.round(inv.pct * 1000) / 10).toString().replace(".", ",")}%` : "";
 
@@ -128,7 +131,7 @@ export default function AccountDetail() {
             </button>
           )}
 
-          {canWrite && !isInvest && (
+          {canWrite && !isInvest && canImport && (
             <Link href={`/dompet/${id}/impor`} className="card flex w-full items-center gap-3 px-4 py-3 text-left active:bg-fill">
               <span className="grid h-[30px] w-[30px] place-items-center rounded-[8px] bg-[#FF9F0A] text-white"><FileUp className="h-[17px] w-[17px]" /></span>
               <span className="min-w-0 flex-1">
