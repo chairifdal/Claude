@@ -12,6 +12,7 @@ import { isJagoEStatement, parseJagoEStatement } from "@/lib/importers/jago";
 import { buildEStatementPlan, isReady, matchPocketAccount, toPayload, DUP_WINDOW_MS } from "@/lib/importers/plan";
 
 const CHUNK = 100;
+const MAP_KEY = "kk-jago-pocket-map";
 const dayMonth = (d) => monthLabel(d, { day: "numeric", month: "short", year: "numeric" });
 
 /** Awal bulan berikutnya (WIB) dari tanggal terakhir di file = batas akhir periode e-statement */
@@ -75,7 +76,13 @@ export default function ImportEStatement() {
         throw new Error(failed.error.message);
       }
       const map = {};
-      for (const p of st.pockets) map[p.id] = matchPocketAccount(p, accounts, st)?.id || "";
+      // Pilihan pocket → akun yang pernah kamu ubah diingat di perangkat ini
+      let saved = {};
+      try { saved = JSON.parse(localStorage.getItem(MAP_KEY) || "{}"); } catch {}
+      for (const p of st.pockets) {
+        const s = saved[p.id];
+        map[p.id] = s !== undefined && (s === "" || accounts.some((a) => a.id === s)) ? s : matchPocketAccount(p, accounts, st)?.id || "";
+      }
       setStatement(st);
       setPocketMap(map);
       setEdits({});
@@ -112,7 +119,9 @@ export default function ImportEStatement() {
     }
     return { ...all, [key]: next };
   });
-  const changeMap = (pid, accId) => { setPocketMap((m) => ({ ...m, [pid]: accId })); setEdits({}); };
+  const changeMap = (pid, accId) => {
+    try { localStorage.setItem(MAP_KEY, JSON.stringify({ ...JSON.parse(localStorage.getItem(MAP_KEY) || "{}"), [pid]: accId })); } catch {}
+    setPocketMap((m) => ({ ...m, [pid]: accId })); setEdits({}); };
 
   const ready = items.filter(isReady);
   const counts = useMemo(() => ({
