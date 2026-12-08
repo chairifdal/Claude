@@ -8,8 +8,10 @@ import { monthLabel } from "@/lib/format";
 import { isGram } from "@/lib/constants";
 import { Money, PageHeader, Segmented } from "@/components/ui";
 import { ImportRow, Warn } from "@/components/ImportRow";
+import { parseIcon } from "@/lib/brands";
 import { extractPdfItems } from "@/lib/pdf-text";
 import { isJagoEStatement, parseJagoStatement } from "@/lib/importers/jago";
+import { isBcaStatement, parseBcaStatement } from "@/lib/importers/bca";
 import { buildImportPlan, isReady, toPayload, DUP_WINDOW_MS } from "@/lib/importers/plan";
 
 const CHUNK = 100;
@@ -35,6 +37,8 @@ export default function ImportStatement() {
 
   const counterAccounts = useMemo(() => accounts.filter((a) => a.id !== id && !isGram(a)), [accounts, id]);
   const cats = useMemo(() => categories.filter((c) => c.owner_id === account?.owner_id), [categories, account]);
+  const brandId = parseIcon(account?.icon)?.brand?.id;
+  const isBca = brandId === "bca";
 
   async function onFile(e) {
     const file = e.target.files?.[0];
@@ -45,9 +49,13 @@ export default function ImportStatement() {
       const pages = await extractPdfItems(file);
       if (isJagoEStatement(pages)) { setEStatement(true); throw new Error(t("File ini adalah e-statement bulanan Bank Jago (berisi banyak pocket).")); }
       let st;
-      try { st = parseJagoStatement(pages); } catch (err) {
-        if (err.message === "NOT_JAGO") throw new Error(t("File ini bukan riwayat transaksi pocket Bank Jago."));
-        throw err;
+      if (isBcaStatement(pages)) {
+        st = parseBcaStatement(pages);
+      } else {
+        try { st = parseJagoStatement(pages); } catch (err) {
+          if (err.message === "NOT_JAGO") throw new Error(t("File ini tidak dikenali. Unggah PDF riwayat transaksi Bank Jago atau e-statement BCA."));
+          throw err;
+        }
       }
       if (!st.rows.length) throw new Error(t("Tidak ada transaksi yang terbaca di file ini."));
 
@@ -153,9 +161,11 @@ export default function ImportStatement() {
             <div className="flex items-start gap-3">
               <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px] bg-[#FF9F0A] text-white"><FileUp className="h-6 w-6" /></span>
               <div className="min-w-0">
-                <p className="text-[17px] font-semibold">{t("Riwayat transaksi Bank Jago")}</p>
+                <p className="text-[17px] font-semibold">{isBca ? t("E-statement BCA") : t("Riwayat transaksi Bank Jago")}</p>
                 <p className="mt-1 text-[15px] text-ink-soft">
-                  {t("Di aplikasi Jago, buka pocket → Riwayat Transaksi → unduh PDF. Lalu pilih file itu di sini.")}
+                  {isBca
+                    ? t("Di myBCA / KlikBCA, unduh e-statement bulanan (PDF) rekening ini, lalu pilih file itu di sini.")
+                    : t("Di aplikasi Jago, buka pocket → Riwayat Transaksi → unduh PDF. Lalu pilih file itu di sini.")}
                 </p>
               </div>
             </div>
@@ -168,7 +178,9 @@ export default function ImportStatement() {
           <div className="card space-y-3 p-5 text-[15px] text-ink-soft">
             <p className="flex gap-2"><ShieldCheck className="h-5 w-5 shrink-0 text-income" /> {t("File dibaca di HP ini saja dan tidak diunggah ke mana pun.")}</p>
             <p className="flex gap-2"><Copy className="h-5 w-5 shrink-0 text-brand-600" /> {t("Sebelum disimpan, setiap transaksi dicek: yang sudah pernah diimpor ditandai, dan yang mirip catatan manualmu (jumlah sama, tanggal berdekatan) tidak dicentang.")}</p>
-            <p className="flex gap-2"><CheckCircle2 className="h-5 w-5 shrink-0 text-transfer" /> {t("Perpindahan antar-pocket menjadi transfer bila nama pocket-nya ada di aplikasi; kalau tidak, dilewati supaya tidak terhitung pengeluaran.")}</p>
+            <p className="flex gap-2"><CheckCircle2 className="h-5 w-5 shrink-0 text-transfer" /> {isBca
+              ? t("Debit jadi pengeluaran dan kredit jadi pemasukan. Ubah ke Transfer bila itu pindah dana ke akunmu yang lain.")
+              : t("Perpindahan antar-pocket menjadi transfer bila nama pocket-nya ada di aplikasi; kalau tidak, dilewati supaya tidak terhitung pengeluaran.")}</p>
           </div>
         </div>
       ) : (
