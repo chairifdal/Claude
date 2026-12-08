@@ -31,14 +31,17 @@ export default function ImportStatement() {
   const [filter, setFilter] = useState("all");
   const [eStatement, setEStatement] = useState(false);
 
+  const brandId = parseIcon(account?.icon)?.brand?.id;
+  const isBca = brandId === "bca";
+  const isJago = brandId === "jago";
+  const canImport = isJago || isBca; // impor PDF hanya untuk bank yang didukung
+
   useEffect(() => {
-    if (!appLoading && account && !canRecord(account)) router.replace(`/dompet/${id}`);
-  }, [appLoading, account, canRecord, id, router]);
+    if (!appLoading && account && (!canRecord(account) || !canImport)) router.replace(`/dompet/${id}`);
+  }, [appLoading, account, canRecord, canImport, id, router]);
 
   const counterAccounts = useMemo(() => accounts.filter((a) => a.id !== id && !isGram(a)), [accounts, id]);
   const cats = useMemo(() => categories.filter((c) => c.owner_id === account?.owner_id), [categories, account]);
-  const brandId = parseIcon(account?.icon)?.brand?.id;
-  const isBca = brandId === "bca";
 
   async function onFile(e) {
     const file = e.target.files?.[0];
@@ -47,13 +50,15 @@ export default function ImportStatement() {
     setError(""); setEStatement(false); setStage("reading");
     try {
       const pages = await extractPdfItems(file);
-      if (isJagoEStatement(pages)) { setEStatement(true); throw new Error(t("File ini adalah e-statement bulanan Bank Jago (berisi banyak pocket).")); }
       let st;
-      if (isBcaStatement(pages)) {
+      if (isBca) {
+        if (!isBcaStatement(pages)) throw new Error(t("File ini bukan e-statement BCA. Unduh e-statement bulanan dari myBCA / KlikBCA."));
         st = parseBcaStatement(pages);
-      } else {
+      } else { // akun Jago
+        // E-statement bulanan Jago (banyak pocket) diimpor lewat halaman khusus
+        if (isJagoEStatement(pages)) { setEStatement(true); throw new Error(t("File ini adalah e-statement bulanan Bank Jago (berisi banyak pocket).")); }
         try { st = parseJagoStatement(pages); } catch (err) {
-          if (err.message === "NOT_JAGO") throw new Error(t("File ini tidak dikenali. Unggah PDF riwayat transaksi Bank Jago atau e-statement BCA."));
+          if (err.message === "NOT_JAGO") throw new Error(t("File ini bukan riwayat transaksi pocket Bank Jago."));
           throw err;
         }
       }
