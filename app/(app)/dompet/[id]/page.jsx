@@ -12,6 +12,7 @@ import ReconcileSheet from "@/components/ReconcileSheet";
 import { TxGroupedList } from "@/components/TxList";
 import { goalProgress, GoalBar } from "@/components/GoalsCard";
 import { investStats } from "@/lib/investments";
+import { parseIcon } from "@/lib/brands";
 
 export default function AccountDetail() {
   const { id } = useParams();
@@ -132,7 +133,7 @@ export default function AccountDetail() {
               <span className="grid h-[30px] w-[30px] place-items-center rounded-[8px] bg-[#FF9F0A] text-white"><FileUp className="h-[17px] w-[17px]" /></span>
               <span className="min-w-0 flex-1">
                 <span className="block text-[17px]">{t("Impor mutasi")}</span>
-                <span className="block text-[13px] text-ink-soft">{t("Dari PDF riwayat transaksi Bank Jago")}</span>
+                <span className="block text-[13px] text-ink-soft">{parseIcon(account?.icon)?.brand?.id === "bca" ? t("Dari PDF e-statement BCA") : t("Dari PDF riwayat transaksi Bank Jago")}</span>
               </span>
               <ChevronRight className="h-5 w-5 text-ink-mute" />
             </Link>
