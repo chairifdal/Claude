@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, usePathname } from "next/navigation";
 import { useMemo } from "react";
 import { FileUp, Plus, ChevronRight, Wallet } from "lucide-react";
 import { useApp } from "@/lib/app-data";
@@ -11,6 +11,7 @@ import { findGroup } from "@/lib/wallet-groups";
 
 export default function WalletGroupPage() {
   const { gid } = useParams();
+  const pathname = usePathname();
   const { accounts, openAccount, user, people, t } = useApp();
   const found = useMemo(() => findGroup(accounts, decodeURIComponent(gid)), [accounts, gid]);
 
@@ -58,7 +59,7 @@ export default function WalletGroupPage() {
         )}
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-          {group.items.map((a) => <WalletTile key={a.id} account={a} />)}
+          {group.items.map((a) => <WalletTile key={a.id} account={a} from={pathname} />)}
         </div>
 
         <button onClick={() => openAccount({})}

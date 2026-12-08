@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Pencil, UserPlus, Send, Plus, Minus, ArrowLeftRight, Crown, X, LogOut, Clock, Loader2, SlidersHorizontal, ChevronRight, Coins, RefreshCw, FileUp } from "lucide-react";
 import { useApp, useTransactions } from "@/lib/app-data";
 import { monthRange, firstName, monthLabel, formatGram } from "@/lib/format";
@@ -17,6 +17,9 @@ import { parseIcon } from "@/lib/brands";
 export default function AccountDetail() {
   const { id } = useParams();
   const router = useRouter();
+  // Tombol Kembali: ke asal (mis. halaman grup merek) bila dibuka dari sana, selain itu ke menu Dompet.
+  const fromParam = useSearchParams().get("from");
+  const backTo = fromParam && fromParam.startsWith("/dompet") ? fromParam : "/dompet";
   const { allAccounts, loading, user, openTx, openAccount, t, cycle, locale } = useApp();
   const account = allAccounts.find((a) => a.id === id);
   const { rows } = useTransactions({ accountId: id, limit: 3000 });
@@ -43,7 +46,7 @@ export default function AccountDetail() {
     if (!loading && !account) router.replace("/dompet");
   }, [loading, account, router]);
 
-  if (!account) return <PageHeader title="…" back="/dompet" />;
+  if (!account) return <PageHeader title="…" back={backTo} />;
 
   const isOwner = account.owner_id === user?.id;
   const canWrite = isOwner || account.my_role === "editor";
@@ -57,7 +60,7 @@ export default function AccountDetail() {
 
   return (
     <div>
-      <PageHeader title={account.name} subtitle={isOwner ? t("Akun saya") : t("Akun bersama")} back="/dompet"
+      <PageHeader title={account.name} subtitle={isOwner ? t("Akun saya") : t("Akun bersama")} back={backTo}
         right={isOwner && <button className="icon-btn" onClick={() => openAccount({ account })} aria-label={t("Ubah")}><Pencil className="h-5 w-5" /></button>} />
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[420px_minmax(0,1fr)] lg:items-start">
