@@ -1,46 +1,12 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Plus, Eye, EyeOff, ChevronLeft, ChevronRight, Wallet, FileUp } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Plus, Eye, EyeOff, ChevronRight, Wallet } from "lucide-react";
 import { useApp } from "@/lib/app-data";
 import { ACCOUNT_GROUPS, ACCOUNT_KINDS } from "@/lib/constants";
 import { firstName } from "@/lib/format";
 import { Money, PageHeader, Empty, AccountGlyph, BrandTile } from "@/components/ui";
-import { parseIcon } from "@/lib/brands";
-import WalletTile from "@/components/WalletTile";
-
-const PAGE = 4; // akun per halaman (2 x 2); sisanya digeser ke samping
-
-/**
- * Kelompokkan akun per merek (ikon "brand:<id>"). Merek dengan satu akun saja,
- * akun tanpa merek, dan ikon unggahan masuk ke "Akun lainnya" supaya tidak ada
- * bagian berisi satu kartu (yang justru membuat layar lebih panjang).
- */
-function brandGroups(accounts, t) {
-  const map = new Map();
-  for (const a of accounts) {
-    const p = parseIcon(a.icon);
-    const key = p?.type === "brand" ? p.brand.id : "_other";
-    if (!map.has(key)) map.set(key, { key, brand: p?.type === "brand" ? p.brand : null, icon: a.icon, items: [] });
-    map.get(key).items.push(a);
-  }
-  const out = [];
-  const other = { key: "_other", brand: null, name: t("Lainnya"), items: [] };
-  for (const g of map.values()) {
-    if (g.key !== "_other" && g.items.length > 1) out.push({ ...g, name: g.brand.name });
-    else other.items.push(...g.items);
-  }
-  if (other.items.length) {
-    // Tetap ikuti urutan akun yang kamu atur
-    const order = new Map(accounts.map((a, i) => [a.id, i]));
-    other.items.sort((a, b) => order.get(a.id) - order.get(b.id));
-    out.push(other);
-  }
-  return out;
-}
-
-// Urutan jenis di halaman Dompet
-const KIND_ORDER = ["bank", "ewallet", "cash", "investment", "credit"];
+import { brandGroups, groupId, KIND_ORDER, kindOf } from "@/lib/wallet-groups";
 
 // Warna per kelompok untuk bar alokasi
 const GROUP_COLOR = { liquid: "#2563EB", investment: "#AF52DE", credit: "#FF453A" };
@@ -51,14 +17,16 @@ export default function WalletPage() {
   const mine = accounts.filter((a) => a.owner_id === user?.id);
   const shared = accounts.filter((a) => a.owner_id !== user?.id);
   const groups = ACCOUNT_GROUPS.map((g) => ({ ...g, items: accounts.filter((a) => ACCOUNT_KINDS[a.kind]?.group === g.key) })).filter((g) => g.items.length);
-  // Jenis dulu (Bank, E-Wallet, …), lalu di dalamnya per merek
+
+  // Jenis dulu (Bank, E-Wallet, …), lalu di dalamnya per merek. Tiap merek jadi satu kartu;
+  // yang berisi banyak akun dibuka ke halaman grup, yang satu akun langsung ke akunnya.
   const kinds = useMemo(() => {
     const order = [...KIND_ORDER, ...Object.keys(ACCOUNT_KINDS).filter((k) => !KIND_ORDER.includes(k))];
-    return order.map((k) => {
-      const items = accounts.filter((a) => (ACCOUNT_KINDS[a.kind] ? a.kind : "bank") === k);
-      return { key: k, kind: ACCOUNT_KINDS[k], items, brands: brandGroups(items, t) };
-    }).filter((g) => g.items.length);
-  }, [accounts, t]);
+    return order.map((k) => ({ key: k, kind: ACCOUNT_KINDS[k], items: accounts.filter((a) => kindOf(a) === k) }))
+      .filter((g) => g.items.length)
+      .map((g) => ({ ...g, groups: brandGroups(g.items) }));
+  }, [accounts]);
+
   const archived = allAccounts.filter((a) => a.archived && a.owner_id === user?.id);
   // Akun diarsipkan disembunyikan secara bawaan; pilihan tampil/sembunyi diingat per perangkat
   const [showArchived, setShowArchived] = useState(false);
@@ -112,14 +80,6 @@ export default function WalletPage() {
         </section>
 
         <div className="space-y-7">
-          <Link href="/dompet/estatement" className="card flex w-full items-center gap-3 px-4 py-3 text-left active:bg-fill">
-            <span className="grid h-[30px] w-[30px] place-items-center rounded-[8px] bg-[#FF9F0A] text-white"><FileUp className="h-[17px] w-[17px]" /></span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-[17px]">{t("Impor e-statement")}</span>
-              <span className="block text-[13px] text-ink-soft">{t("E-statement bulanan Bank Jago, semua pocket sekaligus")}</span>
-            </span>
-            <ChevronRight className="h-5 w-5 text-ink-mute" />
-          </Link>
           {accounts.length === 0 && (
             <Empty title={t("Belum ada akun")} text={t("Buat rekening, e-wallet, atau pocket tabungan.")}
               action={<button className="btn-primary h-11 text-[16px]" onClick={() => openAccount({})}>{t("Buat akun")}</button>} />
@@ -127,8 +87,6 @@ export default function WalletPage() {
 
           {kinds.map((k) => {
             const KindIcon = k.kind.icon;
-            // Sub-judul merek hanya perlu kalau ada merek dengan 2+ akun di jenis ini
-            const flat = k.brands.length === 1 && !k.brands[0].brand;
             return (
               <section key={k.key}>
                 <div className="mb-3 flex items-center gap-2.5 px-1">
@@ -136,24 +94,9 @@ export default function WalletPage() {
                   <h2 className="min-w-0 flex-1 truncate section-title">{t(k.kind.label)}</h2>
                   <Money value={sum(k.items)} compact className="flex-none text-[15px] font-semibold text-ink-soft" dots={5} />
                 </div>
-                {flat ? <WalletPager items={k.items} /> : (
-                  <div className="space-y-4">
-                    {k.brands.map((g) => (
-                      <div key={g.key}>
-                        <div className="mb-2 flex items-center gap-2 px-1">
-                          {g.brand ? <BrandTile icon={g.icon} size={22} /> : (
-                            <span className="grid h-[22px] w-[22px] place-items-center rounded-[6px] bg-fill text-ink-soft"><Wallet className="h-3.5 w-3.5" /></span>
-                          )}
-                          <h3 className="min-w-0 flex-1 truncate text-[16px] font-semibold">
-                            {g.name} <span className="text-[14px] font-normal text-ink-soft">· {g.items.length}</span>
-                          </h3>
-                          <Money value={sum(g.items)} compact className="flex-none text-[14px] text-ink-soft" dots={5} />
-                        </div>
-                        <WalletPager items={g.items} />
-                      </div>
-                    ))}
-                  </div>
-                )}
+                <div className="space-y-2">
+                  {k.groups.map((g) => <GroupCard key={g.key} g={g} kind={k.key} user={user} people={people} />)}
+                </div>
               </section>
             );
           })}
@@ -188,6 +131,42 @@ export default function WalletPage() {
   );
 }
 
+/** Satu baris di Dompet: merek berisi banyak akun → halaman grup; satu akun → langsung ke akun. */
+function GroupCard({ g, kind, user, people }) {
+  const { t } = useApp();
+  const sum = g.items.reduce((s, a) => s + a.balance, 0);
+  const Glyph = g.brand
+    ? <BrandTile icon={g.icon} size={40} />
+    : <span className="grid h-10 w-10 place-items-center rounded-[11px] bg-fill text-ink-soft"><Wallet className="h-5 w-5" /></span>;
+
+  if (g.items.length === 1) {
+    const a = g.items[0];
+    const meta = a.owner_id !== user?.id ? t("Milik {name}", { name: firstName(people[a.owner_id]) }) : a.member_count > 0 ? t("Bersama") : g.brand?.name || "";
+    return (
+      <Link href={`/dompet/${a.id}`} className="card flex items-center gap-3 px-3 py-3 active:bg-fill">
+        <AccountGlyph account={a} size={40} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[17px]">{a.name}</span>
+          {meta && <span className="block truncate text-[13px] text-ink-soft">{meta}</span>}
+        </span>
+        <Money value={a.balance} className="flex-none text-[16px] font-semibold" dots={5} />
+        <ChevronRight className="h-5 w-5 flex-none text-ink-mute" />
+      </Link>
+    );
+  }
+  return (
+    <Link href={`/dompet/grup/${encodeURIComponent(groupId(kind, g.key))}`} className="card flex items-center gap-3 px-3 py-3 active:bg-fill">
+      {Glyph}
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[17px]">{g.brand ? g.brand.name : t("Lainnya")}</span>
+        <span className="block truncate text-[13px] text-ink-soft">{t("{n} akun", { n: g.items.length })}</span>
+      </span>
+      <Money value={sum} className="flex-none text-[16px] font-semibold" dots={5} />
+      <ChevronRight className="h-5 w-5 flex-none text-ink-mute" />
+    </Link>
+  );
+}
+
 function AccountRow({ a, user, people }) {
   const { t } = useApp();
   const meta = a.owner_id !== user?.id ? t("Milik {name}", { name: firstName(people[a.owner_id]) }) : a.member_count > 0 ? t("Bersama") : t("Pribadi");
@@ -200,51 +179,5 @@ function AccountRow({ a, user, people }) {
       </span>
       <Money value={a.balance} className="flex-none text-[16px] font-semibold" dots={5} />
     </Link>
-  );
-}
-
-/** Grid 2 x 2 per halaman; lebih dari 4 akun bisa digeser (HP) atau pakai panah (desktop). */
-function WalletPager({ items }) {
-  const { t } = useApp();
-  const ref = useRef(null);
-  const [page, setPage] = useState(0);
-  const pages = [];
-  for (let i = 0; i < items.length; i += PAGE) pages.push(items.slice(i, i + PAGE));
-  const go = (i) => {
-    const el = ref.current;
-    if (!el) return;
-    const n = Math.max(0, Math.min(pages.length - 1, i));
-    el.scrollTo({ left: n * el.clientWidth, behavior: "smooth" });
-    setPage(n);
-  };
-  const grid = "grid grid-cols-2 content-start gap-3 sm:grid-cols-4";
-  if (pages.length <= 1) return <div className={grid}>{items.map((a) => <WalletTile key={a.id} account={a} />)}</div>;
-  return (
-    <div>
-      <div ref={ref} className="-mx-1 flex snap-x snap-mandatory overflow-x-auto no-scrollbar"
-        onScroll={(e) => { const el = e.currentTarget; setPage(Math.round(el.scrollLeft / el.clientWidth)); }}>
-        {pages.map((p, i) => (
-          <div key={i} className={`${grid} w-full flex-none snap-start snap-always px-1 pb-1`} aria-hidden={i !== page || undefined}>
-            {p.map((a) => <WalletTile key={a.id} account={a} />)}
-          </div>
-        ))}
-      </div>
-      <div className="mt-2 flex items-center justify-center gap-2">
-        <button type="button" aria-label={t("Sebelumnya")} onClick={() => go(page - 1)} disabled={page === 0}
-          className="hidden h-7 w-7 place-items-center rounded-full bg-fill text-ink-soft disabled:opacity-30 md:grid">
-          <ChevronLeft className="h-4 w-4" />
-        </button>
-        <div className="flex gap-1.5" role="tablist">
-          {pages.map((_, i) => (
-            <button key={i} type="button" role="tab" aria-selected={i === page} aria-label={t("Halaman {n}", { n: i + 1 })} onClick={() => go(i)}
-              className={`h-1.5 rounded-full transition-all ${i === page ? "w-4 bg-brand-600" : "w-1.5 bg-ink-mute/40"}`} />
-          ))}
-        </div>
-        <button type="button" aria-label={t("Berikutnya")} onClick={() => go(page + 1)} disabled={page === pages.length - 1}
-          className="hidden h-7 w-7 place-items-center rounded-full bg-fill text-ink-soft disabled:opacity-30 md:grid">
-          <ChevronRight className="h-4 w-4" />
-        </button>
-      </div>
-    </div>
   );
 }
