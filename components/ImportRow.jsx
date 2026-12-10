@@ -69,6 +69,12 @@ export function ImportRow({ it, cats, counterAccounts, onChange }) {
             </div>
           )}
 
+          {!locked && it.action !== "skip" && (
+            <input type="text" className="field mt-2 h-10 w-full px-3 text-[15px]" value={it.note || ""}
+              placeholder={t("Catatan (opsional)")} aria-label={t("Catatan")} maxLength={200}
+              onChange={(e) => onChange({ note: e.target.value })} />
+          )}
+
           {it.catByTime && it.categoryId && !locked && (it.action === "expense") && (
             <p className="mt-2 flex items-center gap-1.5 text-[13px] text-ink-soft">
               <Clock className="h-3.5 w-3.5" /> {t("Kategori dipilih dari jam transaksi ({time})", { time: timeLabel(it.date) })}
