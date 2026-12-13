@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { Pencil, UserPlus, Send, Plus, Minus, ArrowLeftRight, Crown, X, LogOut, Clock, Loader2, SlidersHorizontal, ChevronRight, Coins, RefreshCw, FileUp } from "lucide-react";
+import { Pencil, UserPlus, Send, Plus, Minus, ArrowLeftRight, Crown, X, LogOut, Clock, Loader2, SlidersHorizontal, ChevronRight, Coins, RefreshCw } from "lucide-react";
 import { useApp, useTransactions } from "@/lib/app-data";
 import { monthRange, firstName, monthLabel, formatGram } from "@/lib/format";
 import { ROLE_LABEL, ROLE_HINT, isGram } from "@/lib/constants";
@@ -12,7 +12,6 @@ import ReconcileSheet from "@/components/ReconcileSheet";
 import { TxGroupedList } from "@/components/TxList";
 import { goalProgress, GoalBar } from "@/components/GoalsCard";
 import { investStats } from "@/lib/investments";
-import { parseIcon } from "@/lib/brands";
 
 export default function AccountDetail() {
   const { id } = useParams();
@@ -52,9 +51,6 @@ export default function AccountDetail() {
   const canWrite = isOwner || account.my_role === "editor";
   const goal = goalProgress(account);
   const isInvest = account.kind === "investment";
-  // Impor mutasi PDF hanya untuk bank yang didukung: Jago (riwayat pocket / e-statement) dan BCA
-  const importBrand = parseIcon(account.icon)?.brand?.id;
-  const canImport = importBrand === "jago" || importBrand === "bca";
   const inv = isInvest ? investStats(account, rows) : null;
   const invPct = inv?.pct !== null && inv?.pct !== undefined ? `${inv.gain >= 0 ? "+" : ""}${(Math.round(inv.pct * 1000) / 10).toString().replace(".", ",")}%` : "";
 
@@ -132,17 +128,6 @@ export default function AccountDetail() {
               </span>
               <ChevronRight className="h-5 w-5 text-ink-mute" />
             </button>
-          )}
-
-          {canWrite && !isInvest && canImport && (
-            <Link href={`/dompet/${id}/impor`} className="card flex w-full items-center gap-3 px-4 py-3 text-left active:bg-fill">
-              <span className="grid h-[30px] w-[30px] place-items-center rounded-[8px] bg-[#FF9F0A] text-white"><FileUp className="h-[17px] w-[17px]" /></span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-[17px]">{t("Impor mutasi")}</span>
-                <span className="block text-[13px] text-ink-soft">{parseIcon(account?.icon)?.brand?.id === "bca" ? t("Dari PDF e-statement BCA") : t("Dari PDF riwayat transaksi Bank Jago")}</span>
-              </span>
-              <ChevronRight className="h-5 w-5 text-ink-mute" />
-            </Link>
           )}
 
           <div className="card grid grid-cols-2 divide-x divide-line p-5">

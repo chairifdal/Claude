@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useParams, usePathname } from "next/navigation";
 import { useMemo } from "react";
-import { FileUp, Plus, ChevronRight, Wallet } from "lucide-react";
+import { Plus, Wallet } from "lucide-react";
 import { useApp } from "@/lib/app-data";
 import { ACCOUNT_KINDS } from "@/lib/constants";
 import { Money, PageHeader, Empty, BrandTile } from "@/components/ui";
@@ -28,7 +28,6 @@ export default function WalletGroupPage() {
   const { group, kind } = found;
   const name = group.brand ? group.brand.name : t("Lainnya");
   const total = group.items.reduce((s, a) => s + a.balance, 0);
-  const isJago = group.brand?.id === "jago";
   const KindIcon = ACCOUNT_KINDS[kind]?.icon || Wallet;
 
   return (
@@ -46,17 +45,6 @@ export default function WalletGroupPage() {
             <Money value={total} className="text-[22px] font-bold leading-tight" dots={6} />
           </div>
         </div>
-
-        {isJago && (
-          <Link href="/dompet/estatement" className="card flex w-full items-center gap-3 px-4 py-3 text-left active:bg-fill">
-            <span className="grid h-[30px] w-[30px] place-items-center rounded-[8px] bg-[#FF9F0A] text-white"><FileUp className="h-[17px] w-[17px]" /></span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-[17px]">{t("Impor e-statement")}</span>
-              <span className="block text-[13px] text-ink-soft">{t("E-statement bulanan Bank Jago, semua pocket sekaligus")}</span>
-            </span>
-            <ChevronRight className="h-5 w-5 flex-none text-ink-mute" />
-          </Link>
-        )}
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {group.items.map((a) => <WalletTile key={a.id} account={a} from={pathname} />)}
