@@ -2,7 +2,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { House, WalletCards, ChartPie, Plus, Minus, ArrowLeftRight, Settings, ReceiptText } from "lucide-react";
+import { House, WalletCards, ChartPie, Plus, Minus, ArrowLeftRight, Settings, ReceiptText, FileUp } from "lucide-react";
 import { useApp } from "@/lib/app-data";
 
 // 4 tab + tombol catat. Laporan anggaran ada di Beranda & Analisis; mengatur anggaran di Pengaturan.
@@ -62,6 +62,13 @@ export default function AppChrome() {
                   </button>
                 );
               })}
+              <Link href="/impor" onClick={() => setOpen(false)}
+                className="flex w-full items-center gap-3 border-t border-line px-4 py-3 text-left active:bg-fill">
+                <span className="grid h-8 w-8 place-items-center rounded-[8px] bg-[#FF9500] text-white">
+                  <FileUp className="h-[18px] w-[18px]" strokeWidth={2.6} />
+                </span>
+                <span className="text-[17px]">{t("Impor dari PDF")}</span>
+              </Link>
             </div>
           </div>
         </div>

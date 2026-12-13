@@ -2,7 +2,7 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Shapes, LogOut, ChevronRight, MailOpen, Check, X, Camera, Trash2, ReceiptText, Smartphone, CalendarClock, Languages, Repeat, Moon, Target } from "lucide-react";
+import { Shapes, LogOut, ChevronRight, MailOpen, Check, X, Camera, Trash2, ReceiptText, Smartphone, CalendarClock, Languages, Repeat, Moon, Target, FileUp } from "lucide-react";
 import { useApp, clearTransactionCache } from "@/lib/app-data";
 import { useTheme } from "@/lib/theme";
 import PeriodSettings from "@/components/PeriodSettings";
@@ -163,6 +163,7 @@ export default function SettingsPage() {
           <Row href="/tagihan" icon={CalendarClock} label={t("Tagihan rutin")} color="#FF3B30" />
           <Row href="/berulang" icon={Repeat} label={t("Transaksi berulang")} color="#34C759" />
           <Row href="/aktivitas" icon={ReceiptText} label={t("Semua transaksi & ekspor CSV")} color="#5856D6" />
+          <Row href="/impor" icon={FileUp} label={t("Impor dari PDF")} color="#FF9500" />
         </section>
 
         <section className="card flex gap-3 p-5 text-[14px] text-ink-soft">
