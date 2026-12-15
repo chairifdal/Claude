@@ -327,7 +327,7 @@ export default function AnalysisPage() {
         {data.groups.length === 0 ? (
           <div className="mt-3"><Empty title={t("Tidak ada transaksi")} text={t("Belum ada catatan di periode ini dengan filter tersebut.")} /></div>
         ) : (
-          <CategoryList groups={data.groups} total={data.total} qs={qs} />
+          <CategoryList groups={data.groups} total={data.total} qs={qs} kind={kind} />
         )}
       </section>
 
@@ -816,13 +816,13 @@ function RateBar({ rate, color, label, max = 0.5 }) {
 
 /* ---------- Bagian detail ---------- */
 
-function CategoryList({ groups, total, qs }) {
+function CategoryList({ groups, total, qs, kind = "expense" }) {
   const max = groups[0]?.total || 1;
   return (
     <ul className="mt-2">
       {groups.map((g) => (
         <li key={g.id}>
-          <Link href={g.id === "none" ? "#" : `/analisis/kategori/${g.id}?${qs}`} aria-disabled={g.id === "none"}
+          <Link href={`/analisis/kategori/${g.id}?${qs}${g.id === "none" ? `&k=${kind}` : ""}`}
             className="flex items-center gap-3 rounded-[12px] px-1 py-2 active:bg-fill">
             <CategoryIcon category={g.cat} size={34} />
             <div className="min-w-0 flex-1">

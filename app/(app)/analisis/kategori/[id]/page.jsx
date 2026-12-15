@@ -29,9 +29,12 @@ export default function CategoryDetail() {
   const searchParams = useSearchParams();
   const [{ period, anchor, who, range }, setSt] = useState(() => initial(searchParams));
   const [showAll, setShowAll] = useState(false);
-  const cat = categoryById[id];
-  const root = rootCategory(cat, categoryById);
-  const isRoot = cat && !cat.parent_id;
+  // "none" = catatan tanpa kategori (dibuka dari Analisis); jenisnya dibawa lewat ?k=
+  const isNone = id === "none";
+  const noneKind = searchParams.get("k") === "income" ? "income" : "expense";
+  const cat = isNone ? { id: "none", name: t("Tanpa kategori"), icon: "circle", color: "#8E8E93", kind: noneKind } : categoryById[id];
+  const root = isNone ? null : rootCategory(cat, categoryById);
+  const isRoot = !isNone && cat && !cat.parent_id;
 
   const N = 6;
   const ctx = { cycle: who === user?.id || who === "all" ? cycle : null, range };
@@ -46,7 +49,7 @@ export default function CategoryDetail() {
 
   const d = useMemo(() => {
     const all = statRows(rows);
-    const inCat = all.filter((r) => countsInStats(r) && ids.has(r.category_id) && (who === "all" || r.created_by === who));
+    const inCat = all.filter((r) => countsInStats(r) && (isNone ? r.type === noneKind && !categoryById[r.category_id] : ids.has(r.category_id)) && (who === "all" || r.created_by === who));
     const series = periods.map((p) => ({ ...p, label: period === "range" ? rangeLabel(p.start, p.end) : periodLabel(period, p.anchor, ctx), total: 0 }));
     for (const r of inCat) {
       const dt = new Date(r.occurred_at);
@@ -71,13 +74,13 @@ export default function CategoryDetail() {
     const past = series.slice(0, -1).filter((s) => s.total > 0);
     const avg = past.length ? past.reduce((s, x) => s + x.total, 0) / past.length : 0;
     return { series, cur, total, prevTotal, avg, allTotal, subs: Object.values(subs).sort((a, b) => b.total - a.total), byPerson: Object.entries(byPerson).sort((a, b) => b[1] - a[1]) };
-  }, [rows, ids, who, periods, period, start, cat, categoryById, countsInStats, t]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [rows, ids, who, periods, period, start, cat, categoryById, countsInStats, t, isNone, noneKind]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!cat) return <div><PageHeader title={t("Kategori")} back="/analisis" /><Empty title={t("Kategori tidak ditemukan")} /></div>;
 
   const delta = d.total - d.prevTotal;
   const worse = cat.kind === "expense" ? delta > 0 : delta < 0;
-  const budget = cat.kind === "expense" && period === "month" ? budgets.find((b) => b.category_id === root?.id && (b.period || "monthly") === "monthly") : null;
+  const budget = !isNone && cat.kind === "expense" && period === "month" ? budgets.find((b) => b.category_id === root?.id && (b.period || "monthly") === "monthly") : null;
   const budgetSpent = budget && root?.id === id ? d.total : null;
   const yMax = niceMax(Math.max(...d.series.map((s) => s.total), d.avg, 0));
   const maxSub = d.subs[0]?.total || 1;
