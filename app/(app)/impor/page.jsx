@@ -11,7 +11,7 @@ import { parseIcon } from "@/lib/brands";
 import { extractPdfItems } from "@/lib/pdf-text";
 import { isJagoEStatement, parseJagoEStatement, parseJagoStatement } from "@/lib/importers/jago";
 import { isBcaStatement, parseBcaStatement } from "@/lib/importers/bca";
-import { buildImportPlan, buildEStatementPlan, isReady, matchAccountByName, matchPocketAccount, toPayload, keepBalancePayload, DUP_WINDOW_MS } from "@/lib/importers/plan";
+import { buildImportPlan, buildEStatementPlan, isReady, matchAccountByName, matchPocketAccount, toPayload, DUP_WINDOW_MS } from "@/lib/importers/plan";
 
 const CHUNK = 100;
 const MAP_KEY = "kk-jago-pocket-map";
@@ -215,9 +215,8 @@ export default function ImportPage() {
   async function save() {
     if (!ready.length || stage === "saving") return;
     setStage("saving");
-    const scope = new Set(mode === "estatement" ? Object.values(pocketMap).filter(Boolean) : [singleAcctId]);
-    const adjustIds = new Set(allAccounts.filter((a) => a.owner_id === user?.id && !scope.has(a.id)).map((a) => a.id));
-    const keepNote = (it) => t("Penyesuaian otomatis: impor mutasi {name} (menjaga saldo)", { name: it.pocketName || singleAccount?.name || "" });
+    // Transfer ke rekening sendiri dicatat apa adanya (tanpa penyesuaian "menjaga saldo"): uangnya memang
+    // masuk/keluar. Saat statement rekening lawan diimpor, barisnya ditandai "mungkin sudah dicatat".
     let inserted = 0;
     const upsert = (rows) => supabase.from("transactions").upsert(rows, { onConflict: "external_ref", ignoreDuplicates: true }).select("id");
     const fail = (err) => { setStage("review"); refresh(); notify(err.message.includes("row-level") ? t("Kamu tidak punya akses untuk akun ini") : err.message, "err"); };
@@ -226,8 +225,6 @@ export default function ImportPage() {
       const { data: res, error: err } = await upsert(chunk.map((it) => toPayload(it, it.accountId)));
       if (err) return fail(err);
       inserted += res?.length || 0;
-      const adj = chunk.map((it) => keepBalancePayload(it, adjustIds, keepNote(it))).filter(Boolean);
-      if (adj.length) { const { error: e2 } = await upsert(adj); if (e2) return fail(e2); }
     }
     refresh();
     notify(t("{n} transaksi diimpor", { n: inserted }));
