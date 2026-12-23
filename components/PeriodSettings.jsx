@@ -2,11 +2,13 @@
 import { CalendarRange } from "lucide-react";
 import { useApp } from "@/lib/app-data";
 import { rangeLabel } from "@/lib/period";
+import FollowNote from "./FollowNote";
 import { Segmented, Switch } from "./ui";
 
 /** Pengaturan periode keuangan (per orang): kalender, mengikuti transaksi Gaji, atau tanggal tetap. */
 export default function PeriodSettings() {
-  const { profile, categories, cycle, savePeriod, salaryRoot, t } = useApp();
+  // profile = pengaturan yang berlaku (milik akun utama bila mengikuti)
+  const { settings: profile, mainProfile, categories, cycle, savePeriod, salaryRoot, t } = useApp();
   if (!profile) return null;
   const mode = profile.period_mode || "calendar";
   const on = mode !== "calendar";
@@ -15,6 +17,8 @@ export default function PeriodSettings() {
 
   return (
     <section className="card p-5">
+      <FollowNote className="mb-4" />
+      <fieldset disabled={!!mainProfile} className={mainProfile ? "opacity-60" : ""}>
       <div className="flex items-start gap-3">
         <span className="grid h-[30px] w-[30px] flex-none place-items-center rounded-[8px] bg-[#34C759] text-white"><CalendarRange className="h-[18px] w-[18px]" /></span>
         <div className="min-w-0 flex-1">
@@ -60,6 +64,7 @@ export default function PeriodSettings() {
           </div>
         </div>
       )}
+      </fieldset>
     </section>
   );
 }

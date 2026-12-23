@@ -34,7 +34,7 @@ function loadState() {
 
 export default function AnalysisPage() {
   const C = chartColors(useTheme().isDark);
-  const { categoryById, categories, people, user, hidden, t, countsInStats, statRows, cycle, accounts, accountById, budgets, supabase, version, locale } = useApp();
+  const { categoryById, categories, people, user, hidden, t, countsInStats, statRows, cycle, accounts, accountById, budgets, supabase, version, locale, scopeId } = useApp();
   const [st, setSt] = useState(loadState);
   const set = (patch) => setSt((s) => ({ ...s, ...patch }));
   useEffect(() => { try { sessionStorage.setItem("kk-analysis", JSON.stringify(st)); } catch {} }, [st]);
@@ -219,7 +219,7 @@ export default function AnalysisPage() {
   const invRate = data.income > 0 ? invNet / data.income : null;
   const hasCharityCats = categories.some((c) => c.kind === "expense" && CHARITY_RE.test(c.name));
   // Judul kartu mengikuti nama kategori induknya (mis. "Religious Giving") bila ada
-  const charityTitle = categories.find((c) => c.kind === "expense" && !c.parent_id && c.owner_id === user?.id && CHARITY_RE.test(c.name))?.name || t("Infaq & Sedekah");
+  const charityTitle = categories.find((c) => c.kind === "expense" && !c.parent_id && c.owner_id === scopeId && CHARITY_RE.test(c.name))?.name || t("Infaq & Sedekah");
   const charityRate = data.income > 0 ? data.charity.total / data.income : null;
   // Anggaran (harian / mingguan / bulanan) disesuaikan dengan periode yang dipilih
   const budget = useMemo(() => budgetReport({
