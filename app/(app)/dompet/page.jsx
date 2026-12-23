@@ -12,7 +12,7 @@ import { brandGroups, groupId, KIND_ORDER, kindOf } from "@/lib/wallet-groups";
 const GROUP_COLOR = { liquid: "#2563EB", investment: "#AF52DE", credit: "#FF453A" };
 
 export default function WalletPage() {
-  const { accounts, allAccounts, openAccount, hidden, toggleHidden, user, people, t } = useApp();
+  const { accounts, allAccounts, openAccount, hidden, toggleHidden, user, people, t, scopeId } = useApp();
   const sum = (list) => list.reduce((s, a) => s + a.balance, 0);
   const mine = accounts.filter((a) => a.owner_id === user?.id);
   const shared = accounts.filter((a) => a.owner_id !== user?.id);
@@ -27,7 +27,7 @@ export default function WalletPage() {
       .map((g) => ({ ...g, groups: brandGroups(g.items) }));
   }, [accounts]);
 
-  const archived = allAccounts.filter((a) => a.archived && a.owner_id === user?.id);
+  const archived = allAccounts.filter((a) => a.archived && (a.owner_id === user?.id || a.owner_id === scopeId));
   // Akun diarsipkan disembunyikan secara bawaan; pilihan tampil/sembunyi diingat per perangkat
   const [showArchived, setShowArchived] = useState(false);
   useEffect(() => { try { setShowArchived(localStorage.getItem("kk-show-archived") === "1"); } catch {} }, []);

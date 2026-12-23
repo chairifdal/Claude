@@ -7,10 +7,11 @@ import { amountToInput, parseAmount } from "@/lib/format";
 import { daysBetween } from "@/lib/period";
 import AmountInput from "@/components/AmountInput";
 import { CategoryIcon, Money, PageHeader, Sheet, Empty, Segmented } from "@/components/ui";
+import FollowNote from "@/components/FollowNote";
 import { BUDGET_PERIODS, PERIOD_LABEL, budgetWindow, periodOf } from "@/lib/budgets";
 
 export default function BudgetPage() {
-  const { categories, categoryById, budgets, user, t, countsInStats, statRows, cycle } = useApp();
+  const { categories, categoryById, budgets, scopeId, mainProfile, t, countsInStats, statRows, cycle } = useApp();
   // Kembali ke halaman asal; bawaannya Pengaturan (tempat mengatur anggaran)
   const back = ({ pengaturan: "/pengaturan", analisis: "/analisis", beranda: "/" })[useSearchParams().get("dari")] || "/pengaturan";
   // Anggaran berlaku per periode keuangan (bulan kalender, tanggal tetap, atau gajian ke gajian)
@@ -39,7 +40,7 @@ export default function BudgetPage() {
   }, [rows, categoryById, countsInStats, statRows, wins.daily.start.getTime(), wins.weekly.start.getTime(), wins.monthly.start.getTime(), wins.monthly.end.getTime()]); // eslint-disable-line react-hooks/exhaustive-deps
   const spent = spentBy.monthly;
 
-  const roots = categories.filter((c) => c.owner_id === user?.id && c.kind === "expense" && !c.parent_id);
+  const roots = categories.filter((c) => c.owner_id === scopeId && c.kind === "expense" && !c.parent_id);
   const withBudget = budgets.map((b) => ({ ...b, period: periodOf(b), cat: categoryById[b.category_id], spent: spentBy[periodOf(b)][b.category_id] || 0 })).filter((b) => b.cat);
   const without = roots.filter((c) => !budgets.some((b) => b.category_id === c.id));
   // Ringkasan di atas hanya anggaran bulanan (harian/mingguan tidak bisa dijumlahkan dengan bulanan)
@@ -55,6 +56,7 @@ export default function BudgetPage() {
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start">
         <div className="space-y-6">
+          <FollowNote />
           {monthly.length > 0 && <section className="card p-6">
             <p className="text-[16px] text-ink-soft">{t("Sisa dari semua anggaran bulanan")}</p>
             <Money value={totalBudget - totalSpent} className={`mt-1 block text-[34px] font-semibold leading-tight ${totalSpent > totalBudget ? "text-expense" : ""}`} />
@@ -84,7 +86,7 @@ export default function BudgetPage() {
                         const over = b.spent > b.amount;
                         const near = !over && b.spent / b.amount >= 0.8;
                         return (
-                          <button key={b.id} onClick={() => setEdit({ cat: b.cat, budget: b })} className="flex min-h-[80px] w-full items-center gap-3 rounded-control px-3 py-3 text-left hover:bg-canvas">
+                          <button key={b.id} disabled={!!mainProfile} onClick={() => setEdit({ cat: b.cat, budget: b })} className="flex min-h-[80px] w-full items-center gap-3 rounded-control px-3 py-3 text-left hover:bg-canvas">
                             <CategoryIcon category={b.cat} size={44} />
                             <div className="min-w-0 flex-1">
                               <div className="flex items-baseline justify-between gap-2">
@@ -107,7 +109,7 @@ export default function BudgetPage() {
           </section>
         </div>
 
-        {without.length > 0 && (
+        {!mainProfile && without.length > 0 && (
           <section>
             <h2 className="section-title mb-2">{t("Belum dianggarkan")}</h2>
             <div className="card p-1">

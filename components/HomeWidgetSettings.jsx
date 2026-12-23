@@ -1,6 +1,7 @@
 "use client";
 import { LayoutGrid } from "lucide-react";
 import { useApp } from "@/lib/app-data";
+import FollowNote from "./FollowNote";
 import { Switch } from "./ui";
 
 // Widget Beranda yang bisa disembunyikan. Kartu saldo dan undangan selalu tampil.
@@ -17,7 +18,7 @@ export const HOME_WIDGETS = [
 ];
 
 export default function HomeWidgetSettings() {
-  const { homeHidden, saveProfile, t } = useApp();
+  const { homeHidden, saveProfile, mainProfile, t } = useApp();
   const toggle = (key, on) => {
     const next = on ? homeHidden.filter((k) => k !== key) : [...new Set([...homeHidden, key])];
     saveProfile({ home_hidden: next });
@@ -29,13 +30,14 @@ export default function HomeWidgetSettings() {
         {t("Tampilan Beranda")}
       </p>
       <p className="mt-1 text-[14px] text-ink-soft">{t("Pilih kartu yang muncul di Beranda. Kartu saldo selalu tampil.")}</p>
-      <div className="mt-3 divide-y divide-line">
+      <FollowNote className="mt-3" />
+      <fieldset disabled={!!mainProfile} className={`mt-3 divide-y divide-line ${mainProfile ? "opacity-60" : ""}`}>
         {HOME_WIDGETS.map((w) => (
           <div key={w.key} className="py-2.5">
             <Switch id={`w-${w.key}`} checked={!homeHidden.includes(w.key)} onChange={(v) => toggle(w.key, v)} label={t(w.label)} />
           </div>
         ))}
-      </div>
+      </fieldset>
     </section>
   );
 }

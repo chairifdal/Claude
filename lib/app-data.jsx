@@ -47,6 +47,8 @@ export function AppDataProvider({ children }) {
   const [invites, setInvites] = useState([]);
   const [budgets, setBudgets] = useState(() => snap?.budgets || []);
   const [bills, setBills] = useState(() => snap?.bills || []);
+  // Akun utama yang diikuti user ini (household_links); null = mengatur sendiri
+  const [mainId, setMainId] = useState(() => snap?.mainId || null);
   const [salaryDates, setSalaryDates] = useState(() => (snap?.salaryDates || []).map((d) => new Date(d)));
   const { locale, setLocale, t } = useI18n();
   const [loading, setLoading] = useState(() => !snap);
@@ -83,13 +85,14 @@ export function AppDataProvider({ children }) {
     }
     userRef.current = user;
     setUser(user);
-    const [acc, cats, profs, inv, bud, bil] = await Promise.all([
+    const [acc, cats, profs, inv, bud, bil, link] = await Promise.all([
       supabase.from("account_balances").select("*").order("sort_order").order("created_at"),
       supabase.from("categories").select("*").order("sort_order").order("name"),
       supabase.from("profiles").select("*"),
       supabase.from("account_invites").select("*").eq("status", "pending").eq("email", (user.email || "").toLowerCase()),
       supabase.from("budgets").select("*"),
       supabase.from("bills").select("*").eq("active", true).order("due_day"),
+      supabase.from("household_links").select("main_id").eq("member_id", user.id).maybeSingle(),
     ]);
     const accList = (acc.data || []).map((a) => {
       const x = { ...a, balance: Number(a.balance), initial_balance: Number(a.initial_balance), qty_balance: Number(a.qty_balance) || 0 };
@@ -105,6 +108,8 @@ export function AppDataProvider({ children }) {
     const map = {};
     (profs.data || []).forEach((p) => { map[p.id] = p; });
     setPeople(map);
+    const main = link.data?.main_id && map[link.data.main_id] ? link.data.main_id : null;
+    setMainId(main);
     setProfile(map[user.id] || { id: user.id, email: user.email, full_name: user.email });
     setInvites(inv.data || []);
     setBudgets((bud.data || []).map((b) => ({ ...b, amount: Number(b.amount) })));
@@ -115,10 +120,11 @@ export function AppDataProvider({ children }) {
     try { saved = localStorage.getItem("kk-locale"); } catch {}
     if (mine?.locale && !saved) setLocale(mine.locale);
     let salDates = [];
-    // Periode gajian: tanggal-tanggal pemasukan di kategori gaji milik saya (beserta sub-kategorinya)
-    if (mine?.period_mode === "salary") {
+    // Periode gajian: tanggal-tanggal pemasukan di kategori gaji milik saya / akun utama (beserta sub-kategorinya)
+    const lead = map[main || user.id];
+    if (lead?.period_mode === "salary") {
       const cats_ = cats.data || [];
-      const root = salaryRootFor(mine, cats_);
+      const root = salaryRootFor(lead, cats_);
       // Bonus/THR/insentif/lembur tidak memulai periode baru; hanya gaji rutin (dan catatan langsung di induk)
       const ids = root ? [root.id, ...cats_.filter((c) => c.parent_id === root.id && !NON_PAYDAY_RE.test(c.name)).map((c) => c.id)] : [];
       if (ids.length) {
@@ -130,6 +136,7 @@ export function AppDataProvider({ children }) {
     setSalaryDates(salDates);
     setLoading(false);
     writeSnap({
+      mainId: main,
       user: { id: user.id, email: user.email }, people: map, accounts: accList, categories: cats.data || [],
       budgets: (bud.data || []).map((b) => ({ ...b, amount: Number(b.amount) })), bills: (bil.data || []).map((b) => ({ ...b, amount: Number(b.amount) })),
       salaryDates: salDates.map((d) => d.toISOString()),
@@ -190,8 +197,11 @@ export function AppDataProvider({ children }) {
     // tetapi saldonya tetap masuk total aset.
     // Penyesuaian saldo juga tidak dihitung sebagai pemasukan/pengeluaran.
     const countsInStats = (tx) => tx.type !== "transfer" && !tx.is_adjustment && byId[tx.account_id]?.include_in_totals !== false;
-    // Siklus periode keuangan milik saya (kalender / tanggal tetap / gajian)
-    const cycle = makeCycle({ mode: profile?.period_mode || "calendar", day: profile?.period_day || 25, salaryDates });
+    // Anggota yang mengikuti akun utama memakai periode, kategori, anggaran, dan tampilan Beranda milik akun utama
+    const settings = (mainId && people[mainId]) || profile;
+    const scopeId = mainId || user?.id;
+    // Siklus periode keuangan (kalender / tanggal tetap / gajian)
+    const cycle = makeCycle({ mode: settings?.period_mode || "calendar", day: settings?.period_day || 25, salaryDates });
     const savePeriod = async (patch) => {
       await supabase.from("profiles").update(patch).eq("id", user.id);
       load(); setVersion((v) => v + 1);
@@ -199,17 +209,18 @@ export function AppDataProvider({ children }) {
     const canRecord = (a) => a && (a.my_role === "owner" || a.my_role === "editor");
     return {
       statRows, personHue, countsInStats, canRecord, bills, t, locale, setLocale, cycle, savePeriod,
-      saveProfile: savePeriod, homeHidden: profile?.home_hidden || [],
-      salaryRoot: salaryRootFor(profile, categories),
+      saveProfile: savePeriod, homeHidden: settings?.home_hidden || [], settings, scopeId,
+      mainProfile: mainId ? people[mainId] || null : null,
+      salaryRoot: salaryRootFor(settings, categories),
       lastAccountId: () => { try { return localStorage.getItem("kk-last-account"); } catch { return null; } },
       rememberAccount: (id) => { try { localStorage.setItem("kk-last-account", id); } catch {} },
       supabase, user, profile, people, accounts: active, allAccounts: accounts, accountById: byId,
-      categories, categoryById: catById, invites, budgets, loading, version,
+      categories, categoryById: catById, invites, budgets: budgets.filter((b) => b.owner_id === scopeId), loading, version,
       hidden, toggleHidden, refresh, notify, toast,
       txSheet, openTx: (o = {}) => setTxSheet(o), closeTx: () => setTxSheet(null),
       accountSheet, openAccount: (o = {}) => setAccountSheet(o), closeAccount: () => setAccountSheet(null),
     };
-  }, [supabase, user, profile, people, accounts, categories, invites, budgets, bills, salaryDates, load, t, locale, setLocale, loading, version,
+  }, [supabase, user, profile, people, accounts, categories, invites, budgets, bills, salaryDates, mainId, load, t, locale, setLocale, loading, version,
       hidden, toggleHidden, refresh, notify, toast, txSheet, accountSheet]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

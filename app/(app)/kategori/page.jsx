@@ -4,21 +4,23 @@ import { Plus, CornerDownRight, Loader2, Trash2, Search, Check } from "lucide-re
 import { useApp } from "@/lib/app-data";
 import { ICON_GROUPS, CATEGORY_COLORS } from "@/lib/constants";
 import { CategoryIcon, PageHeader, Segmented, Sheet } from "@/components/ui";
+import FollowNote from "@/components/FollowNote";
 
 export default function CategoriesPage() {
-  const { categories, user, t } = useApp();
+  const { categories, scopeId, mainProfile, t } = useApp();
   const [kind, setKind] = useState("expense");
   const [edit, setEdit] = useState(null); // { category } | { parent } | {}
 
-  const mine = categories.filter((c) => c.owner_id === user?.id && c.kind === kind);
+  const mine = categories.filter((c) => c.owner_id === scopeId && c.kind === kind);
   const roots = mine.filter((c) => !c.parent_id);
 
   return (
     <div>
       <PageHeader title={t("Kategori")} subtitle={t("Atur kategori & sub-kategori")} back="/pengaturan"
-        right={<button className="btn-primary h-10 px-4 text-[14px]" onClick={() => setEdit({})}><Plus className="h-4 w-4" /> {t("Kategori")}</button>} />
+        right={!mainProfile && <button className="btn-primary h-10 px-4 text-[14px]" onClick={() => setEdit({})}><Plus className="h-4 w-4" /> {t("Kategori")}</button>} />
 
       <div className="max-w-[720px]">
+        <FollowNote className="mb-4" />
         <Segmented value={kind} onChange={setKind} className="sm:w-[320px]" options={[
           { value: "expense", label: t("Pengeluaran") },
           { value: "income", label: t("Pemasukan") },
@@ -29,7 +31,7 @@ export default function CategoriesPage() {
             const subs = mine.filter((c) => c.parent_id === r.id);
             return (
               <div key={r.id} className="card overflow-hidden">
-                <button onClick={() => setEdit({ category: r })} className="flex w-full items-center gap-3 p-4 text-left hover:bg-raised">
+                <button disabled={!!mainProfile} onClick={() => setEdit({ category: r })} className="flex w-full items-center gap-3 p-4 text-left hover:bg-raised">
                   <CategoryIcon category={r} size={36} />
                   <div className="flex-1">
                     <p className="text-[16px] font-medium">{r.name}</p>
@@ -38,13 +40,13 @@ export default function CategoriesPage() {
                 </button>
                 <div className="flex flex-wrap gap-2 border-t border-rule px-4 py-3">
                   {subs.map((s) => (
-                    <button key={s.id} onClick={() => setEdit({ category: s })} className="chip h-9 border border-transparent bg-fill text-ink">
+                    <button key={s.id} disabled={!!mainProfile} onClick={() => setEdit({ category: s })} className="chip h-9 border border-transparent bg-fill text-ink">
                       <CornerDownRight className="h-3.5 w-3.5 text-ink-soft" /> {s.name}
                     </button>
                   ))}
-                  <button onClick={() => setEdit({ parent: r })} className="chip h-9 border border-dashed border-control text-ink-soft">
+                  {!mainProfile && <button onClick={() => setEdit({ parent: r })} className="chip h-9 border border-dashed border-control text-ink-soft">
                     <Plus className="h-3.5 w-3.5" /> {t("Sub-kategori")}
-                  </button>
+                  </button>}
                 </div>
               </div>
             );

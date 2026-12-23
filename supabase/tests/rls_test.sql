@@ -207,5 +207,40 @@ update profiles set home_hidden = '{}' where id='00000000-0000-0000-0000-0000000
 select pg_temp.as_user('a');
 do $$ begin assert (select home_hidden from profiles where id=auth.uid()) = array['goals','recent'], 'B cannot edit A profile'; end $$;
 
+-- Akun utama: C mengikuti A
+reset role;
+insert into household_links(member_id, main_id) values ('00000000-0000-0000-0000-00000000000c','00000000-0000-0000-0000-00000000000a');
+set role authenticated;
+select pg_temp.as_user('a');
+insert into accounts(id,name,kind,initial_balance) values ('aaaaaaaa-0000-0000-0000-0000000000ff','Akun Baru Andi','bank',5000);
+delete from budgets where owner_id=auth.uid();
+insert into budgets(owner_id,category_id,amount) select auth.uid(), id, 7000 from categories where owner_id=auth.uid() and kind='expense' limit 1;
+select pg_temp.as_user('c');
+do $$ begin
+  assert (select count(*) from accounts where owner_id='00000000-0000-0000-0000-00000000000a')
+       = (select count(*) from account_members where user_id=auth.uid() and role='viewer'), 'C sees all A accounts as viewer';
+  assert (select balance from account_balances where name='Akun Baru Andi')=5000, 'C sees new account';
+  assert (select count(*) from budgets where owner_id<>auth.uid())=1, 'C reads A budget';
+  update budgets set amount=1 where owner_id<>auth.uid();
+  assert (select amount from budgets where owner_id<>auth.uid())=7000, 'C cannot edit A budget';
+end $$;
+-- C tidak bisa membuat/mengubah hubungan sendiri, dan tidak bisa mencatat pengeluaran di akun A
+do $$ begin
+  update household_links set role='editor'; raise exception 'should not reach';
+exception when insufficient_privilege then null; end $$;
+do $$ begin
+  insert into transactions(account_id,type,amount) values ('aaaaaaaa-0000-0000-0000-0000000000ff','expense',1); raise exception 'should not reach';
+exception when insufficient_privilege then null; end $$;
+-- Akun milik C tetap tidak terlihat oleh A; B (tidak terhubung) tidak melihat hubungan maupun akun baru A
+insert into accounts(id,name,kind,initial_balance) values ('cccccccc-0000-0000-0000-0000000000ff','Pribadi Citra','bank',1);
+select pg_temp.as_user('a');
+do $$ begin assert not exists (select 1 from accounts where name='Pribadi Citra'), 'A cannot see C account'; end $$;
+select pg_temp.as_user('b');
+do $$ begin
+  assert (select count(*) from household_links)=0, 'B sees no links';
+  assert not exists (select 1 from accounts where name='Akun Baru Andi'), 'B cannot see new account';
+  assert (select count(*) from budgets where owner_id<>auth.uid())=0, 'B cannot read A budget';
+end $$;
+
 reset role;
 \echo ALL RLS TESTS PASSED
