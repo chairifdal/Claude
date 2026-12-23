@@ -49,7 +49,7 @@ export function ImportRow({ it, cats, counterAccounts, onChange }) {
                 </select>
               ) : it.action === "skip" ? (
                 <p className="self-center text-[13px] text-ink-soft">
-                  {it.reason === "pocket-unmatched" ? t("Pindah antar-pocket") : t("Tidak dicatat")}
+                  {it.reason === "cancelled" ? t("Dibatalkan, uang kembali") : it.reason === "pocket-unmatched" ? t("Pindah antar-pocket") : t("Tidak dicatat")}
                 </p>
               ) : (
                 <select className="field h-10 px-3 text-[15px]" value={it.categoryId} aria-label={t("Kategori")}
