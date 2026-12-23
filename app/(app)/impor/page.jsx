@@ -119,7 +119,10 @@ export default function ImportPage() {
         ]);
         const failed = [ex, hist, ...refRes].find((r) => r.error);
         if (failed) throw new Error(/external_ref/.test(failed.error.message) ? t("Database belum siap untuk impor. Jalankan migrasi 011_import_ref.sql di Supabase.") : failed.error.message);
-        setSingleAcctId(matchSingle(st, accounts)?.id || "");
+        // Pilihan akun yang pernah kamu ubah untuk nomor pocket ini diingat (mis. "Jajan Chairifdal" → "Jajan suami")
+        let saved;
+        try { saved = JSON.parse(localStorage.getItem(MAP_KEY) || "{}")[digits(st.accountNumber)]; } catch {}
+        setSingleAcctId(accounts.some((a) => a.id === saved) ? saved : matchSingle(st, accounts)?.id || "");
         setData({ existing: ex.data, history: hist.data, importedRefs: new Set(refRes.flatMap((r) => r.data.map((x) => x.external_ref))) });
       }
 
@@ -167,6 +170,11 @@ export default function ImportPage() {
     }
     return { ...all, [key]: next };
   });
+  const changeSingle = (accId) => {
+    const no = digits(statement?.accountNumber);
+    if (no && accId) try { localStorage.setItem(MAP_KEY, JSON.stringify({ ...JSON.parse(localStorage.getItem(MAP_KEY) || "{}"), [no]: accId })); } catch {}
+    setSingleAcctId(accId); setEdits({});
+  };
   const changeMap = (pid, accId) => {
     try { localStorage.setItem(MAP_KEY, JSON.stringify({ ...JSON.parse(localStorage.getItem(MAP_KEY) || "{}"), [pid]: accId })); } catch {}
     setPocketMap((m) => ({ ...m, [pid]: accId })); setEdits({});
@@ -323,7 +331,7 @@ export default function ImportPage() {
                 <p className="text-[15px] font-semibold">{t("Akun di aplikasi")}</p>
                 <p className="mt-0.5 text-[13px] text-ink-soft">{statement.pocketName ? t("Terbaca sebagai pocket/akun: {name}", { name: statement.pocketName }) : t("Pilih akun tujuan impor ini.")}</p>
                 <select className={`field mt-2 h-10 w-full px-3 text-[15px] ${!singleAcctId ? "ring-2 ring-warn" : ""}`} value={singleAcctId} aria-label={t("Akun")}
-                  onChange={(e) => { setSingleAcctId(e.target.value); setEdits({}); }}>
+                  onChange={(e) => changeSingle(e.target.value)}>
                   <option value="">{t("Pilih akun…")}</option>
                   {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}{a.archived ? ` (${t("diarsipkan")})` : ""}</option>)}
                 </select>
