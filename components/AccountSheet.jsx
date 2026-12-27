@@ -21,7 +21,7 @@ export default function AccountSheet() {
 
 function AccountForm({ account }) {
   const router = useRouter();
-  const { supabase, user, accounts, closeAccount, notify, refresh, t } = useApp();
+  const { supabase, user, accounts, categories, closeAccount, notify, refresh, t } = useApp();
   const [name, setName] = useState(account?.name || "");
   const [kind, setKind] = useState(account?.kind || "bank");
   const [color, setColor] = useState(account?.color || ACCOUNT_COLORS[0]);
@@ -29,6 +29,7 @@ function AccountForm({ account }) {
   const [negative, setNegative] = useState(account ? account.initial_balance < 0 : false);
   const [instrument, setInstrument] = useState(account?.instrument || "");
   const [funding, setFunding] = useState(account?.funding_account_id || "");
+  const [defaultCat, setDefaultCat] = useState(account?.default_category_id || "");
   const [unit, setUnit] = useState(account?.unit || "money");
   const [initialQty, setInitialQty] = useState(gramToInput(account?.initial_qty));
   const [unitPrice, setUnitPrice] = useState(account?.unit_price ? amountToInput(account.unit_price) : "");
@@ -48,6 +49,8 @@ function AccountForm({ account }) {
 
   const isCredit = kind === "credit";
   const isInvest = kind === "investment";
+  const expenseCats = categories.filter((c) => c.kind === "expense" && c.owner_id === (account?.owner_id || user?.id));
+  const expenseRoots = expenseCats.filter((c) => !c.parent_id);
   const gram = isInvest && instrument === "gold" && unit === "gram";
 
   function pickBrand(b) {
@@ -104,6 +107,8 @@ function AccountForm({ account }) {
         unit_price: gram && parseAmount(unitPrice) > 0 ? parseAmount(unitPrice) : null,
         initial_qty: gram ? parseGram(initialQty) : 0,
       } : {}),
+      // Kategori bawaan (migrasi 014) hanya dikirim bila dipakai
+      ...(!isInvest && defaultCat ? { default_category_id: defaultCat } : account?.default_category_id ? { default_category_id: null } : {}),
       // Sumber dana (migrasi 013) juga hanya dikirim bila dipakai
       ...(isInvest && funding ? { funding_account_id: funding } : account?.funding_account_id ? { funding_account_id: null } : {}),
     };
@@ -112,6 +117,7 @@ function AccountForm({ account }) {
       : await supabase.from("accounts").insert({ ...payload, owner_id: user.id });
     setBusy(false);
     if (error) {
+      if (/default_category_id/i.test(error.message)) return notify(t("Jalankan migrasi database 014 dulu untuk menyimpan kategori bawaan."), "err");
       if (/funding_account_id/i.test(error.message)) return notify(t("Jalankan migrasi database 013 dulu untuk menyimpan sumber dana."), "err");
       const missing = /instrument|unit_price|initial_qty|column/i.test(error.message);
       return notify(missing ? t("Jalankan migrasi database 010 dulu untuk menyimpan instrumen investasi.") : error.message, "err");
@@ -200,6 +206,25 @@ function AccountForm({ account }) {
               {unit === "gram" && <p className="mt-2 text-[13px] leading-snug text-ink-soft">{t("Saat setor atau beli, isi juga berapa gram yang didapat. Nilai akun = total gram × harga per gram di bawah.")}</p>}
             </div>
           )}
+        </div>
+      )}
+
+      {!isInvest && (
+        <div>
+          <label htmlFor="wl-defcat" className="label">{t("Kategori bawaan")} <span className="font-normal normal-case tracking-normal">({t("opsional")})</span></label>
+          <select id="wl-defcat" className="field h-11 w-full px-3 text-[16px]" value={defaultCat} onChange={(e) => setDefaultCat(e.target.value)}>
+            <option value="">{t("Tidak ada")}</option>
+            {expenseRoots.map((r) => {
+              const kids = expenseCats.filter((c) => c.parent_id === r.id);
+              return kids.length ? (
+                <optgroup key={r.id} label={r.name}>
+                  <option value={r.id}>{r.name}</option>
+                  {kids.map((c) => <option key={c.id} value={c.id}>{r.name} › {c.name}</option>)}
+                </optgroup>
+              ) : <option key={r.id} value={r.id}>{r.name}</option>;
+            })}
+          </select>
+          <p className="mt-2 pl-1 text-[13px] leading-snug text-ink-soft">{t("Otomatis terpilih saat mencatat pengeluaran dari akun ini, juga saat impor.")}</p>
         </div>
       )}
 
