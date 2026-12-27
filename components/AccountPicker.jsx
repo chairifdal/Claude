@@ -5,7 +5,7 @@ import { useApp } from "@/lib/app-data";
 import { firstName } from "@/lib/format";
 import { ACCOUNT_KINDS } from "@/lib/constants";
 import { walletGroups } from "@/lib/wallet-groups";
-import { AccountGlyph, Money } from "./ui";
+import { AccountGlyph, Money, Reveal } from "./ui";
 
 // Daftar sepanjang ini atau lebih: tampilkan kolom cari
 const SEARCH_FROM = 8;
@@ -55,7 +55,7 @@ export default function AccountPicker({ id, label, accounts, value, onChange, pl
           )}
           <ChevronDown className={`h-5 w-5 flex-none text-ink-soft transition-transform ${open ? "rotate-180" : ""}`} />
         </button>
-        {open && (
+        <Reveal open={open}>
           <div className="border-t border-rule">
             {accounts.length >= SEARCH_FROM && (
               <div className="relative px-2 pt-2">
@@ -112,7 +112,7 @@ export default function AccountPicker({ id, label, accounts, value, onChange, pl
               {accounts.length > 0 && !shown.length && <p className="px-3 py-3 text-[14px] text-ink-soft">{t("Tidak ada akun bernama \"{q}\".", { q: query.trim() })}</p>}
             </div>
           </div>
-        )}
+        </Reveal>
       </div>
     </div>
   );

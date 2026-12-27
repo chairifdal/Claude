@@ -37,7 +37,23 @@ input, select, textarea, button { font: inherit; letter-spacing: inherit; }
 .pb-safe { padding-bottom: max(env(safe-area-inset-bottom), 12px); }
 .pt-safe { padding-top: env(safe-area-inset-top); }
 :focus-visible { outline: 2px solid #1E40AF; outline-offset: 2px; }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; } }
+/* Batang terisi dari kiri saat pertama tampil. clip-path tidak mengubah layout dan ujung bulatnya tidak ikut gepeng. */
+@keyframes bar-fill { from { clip-path: inset(0 100% 0 0 round 99px); } to { clip-path: inset(0 0 0 0 round 99px); } }
+.bar-fill { animation: bar-fill .55s cubic-bezier(.32,.72,0,1); }
+/* Isi yang membuka/menutup (lihat Reveal di components/ui.jsx) */
+@keyframes reveal { from { grid-template-rows: 0fr; opacity: 0; } to { grid-template-rows: 1fr; opacity: 1; } }
+.reveal { display: grid; grid-template-rows: 1fr; grid-template-columns: minmax(0, 1fr); }
+.reveal > div { min-height: 0; overflow: hidden; }
+.reveal-in { animation: reveal .22s cubic-bezier(.32,.72,0,1); }
+/* Nama keyframes harus beda dari reveal: nama yang sama tidak diputar ulang saat kelas berganti */
+@keyframes conceal { from { grid-template-rows: 1fr; opacity: 1; } to { grid-template-rows: 0fr; opacity: 0; } }
+.reveal-out { animation: conceal .22s cubic-bezier(.32,.72,0,1) both; }
+/* Centang pada pesan "Tersimpan": lingkaran muncul, lalu centang tergambar */
+@keyframes check-pop { from { transform: scale(.3); opacity: 0; } 60% { transform: scale(1.15); opacity: 1; } to { transform: none; } }
+@keyframes check-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.check-pop { animation: check-pop .32s ease-out both; }
+.check-draw { stroke-dasharray: 1; animation: check-draw .25s ease-out .16s both; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0s !important; transition-duration: 1ms !important; } }
 
 @layer components {
   /* Kartu & daftar berkelompok ala iOS */
