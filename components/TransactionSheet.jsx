@@ -1,10 +1,10 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
-import { Check, Loader2, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Loader2, Trash2 } from "lucide-react";
 import { useApp } from "@/lib/app-data";
 import { parseAmount, amountToInput, toLocalInput, firstName, formatIDR } from "@/lib/format";
-import { CategoryIcon, Segmented, Sheet, Switch } from "./ui";
-import CategoryPager from "./CategoryPager";
+import { Segmented, Sheet, Switch } from "./ui";
+import CategoryPicker from "./CategoryPicker";
 import AmountInput, { GramInput, parseGram, gramToInput } from "./AmountInput";
 import { isGram } from "@/lib/constants";
 import AccountPicker from "./AccountPicker";
@@ -21,13 +21,6 @@ export default function TransactionSheet() {
       {txSheet && <TxForm key={txSheet.tx?.id || `${txSheet.type}-${txSheet.billId || ""}`} init={txSheet} />}
     </Sheet>
   );
-}
-
-/** Bagi chip sub-kategori ke 1–3 baris berurutan (≤4 → 1 baris, ≤8 → 2 baris, selebihnya 3 baris). */
-function chipRows(items) {
-  const rows = items.length <= 4 ? 1 : items.length <= 8 ? 2 : 3;
-  const per = Math.ceil(items.length / rows);
-  return Array.from({ length: rows }, (_, i) => items.slice(i * per, (i + 1) * per)).filter((r) => r.length);
 }
 
 function TxForm({ init }) {
@@ -65,9 +58,33 @@ function TxForm({ init }) {
   const ownerId = from?.owner_id || user?.id;
   const kindCats = useMemo(() => categories.filter((c) => c.kind === type && c.owner_id === ownerId), [categories, type, ownerId]);
   const roots = kindCats.filter((c) => !c.parent_id);
-  const selected = categories.find((c) => c.id === categoryId);
-  const activeRootId = selected ? selected.parent_id || selected.id : null;
-  const children = kindCats.filter((c) => c.parent_id === activeRootId);
+  const catById = useMemo(() => Object.fromEntries(categories.map((c) => [c.id, c])), [categories]);
+  const selected = catById[categoryId];
+
+  // Kategori yang baru dipakai (jenis & pemilik yang sama), maksimal 6, untuk baris chip di atas grid
+  const [recentIds, setRecentIds] = useState([]);
+  useEffect(() => {
+    if (type === "transfer") return;
+    let live = true;
+    supabase.from("transactions").select("category_id").eq("type", type).eq("is_adjustment", false)
+      .not("category_id", "is", null).order("occurred_at", { ascending: false }).limit(80)
+      .then(({ data }) => { if (live && data) setRecentIds([...new Set(data.map((r) => r.category_id))]); });
+    return () => { live = false; };
+  }, [supabase, type]);
+  const recent = useMemo(() => {
+    const own = new Set(kindCats.map((c) => c.id));
+    const def = type === "expense" && from?.default_category_id;
+    return [...new Set([def, ...recentIds].filter((id) => id && own.has(id)))].slice(0, 6).map((id) => catById[id]);
+  }, [recentIds, kindCats, catById, type, from]);
+
+  // Kategori bawaan akun (mis. Flazz → Parking & Toll): dipasang saat akun dipilih, selama kategori belum diubah sendiri
+  const autoCat = useRef(!editing && !init.categoryId);
+  useEffect(() => {
+    if (!autoCat.current || type !== "expense") return;
+    const def = from?.default_category_id;
+    setCategoryId(def && kindCats.some((c) => c.id === def) ? def : "");
+  }, [accountId, type]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pickCategory = (id) => { autoCat.current = false; setCategoryId(id); };
 
   useEffect(() => {
     if (selected && (selected.kind !== type || selected.owner_id !== ownerId)) setCategoryId("");
@@ -223,28 +240,8 @@ function TxForm({ init }) {
           <p className="label">
             {t("Kategori")} {from && from.owner_id !== user?.id && <span className="font-normal text-ink-soft">· {t("milik {name}", { name: firstName(people[from.owner_id]) })}</span>}
           </p>
-          <CategoryPager key={`${type}-${ownerId}`} items={roots} isActive={(c) => activeRootId === c.id}
-            onPick={(c) => setCategoryId(activeRootId === c.id && categoryId === c.id ? "" : c.id)} />
-          {children.length > 0 && (
-            // Sub-kategori: maksimal 3 baris (diisi per baris), selebihnya digeser ke samping
-            <div className="-mx-4 mt-3 overflow-x-auto px-4 no-scrollbar">
-              <div className="flex w-max flex-col gap-2">
-                {chipRows(children).map((row, ri) => (
-                  <div key={ri} className="flex gap-2">
-                    {row.map((c) => {
-                      const active = categoryId === c.id;
-                      return (
-                        <button key={c.id} type="button" aria-pressed={active} onClick={() => setCategoryId(active ? c.parent_id : c.id)}
-                          className={`chip h-10 border ${active ? "border-brand-600 bg-brand-600 text-white" : "border-transparent bg-fill text-ink"}`}>
-                          {active && <Check className="h-3.5 w-3.5" />} {c.name}
-                        </button>
-                      );
-                    })}
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
+          <CategoryPicker key={`${type}-${ownerId}`} roots={roots} childrenOf={(id) => kindCats.filter((c) => c.parent_id === id)}
+            recent={recent} value={categoryId} onChange={pickCategory} byId={catById} t={t} />
         </div>
       )}
 
