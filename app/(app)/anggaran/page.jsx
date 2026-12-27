@@ -142,7 +142,7 @@ function PlanTrack({ spent, plan, className = "" }) {
   return (
     <div className={`flex h-2 gap-0.5 ${className}`}>
       <div className="relative h-full flex-1 overflow-hidden rounded-full bg-rule" style={over ? { flexGrow: 1 / ratio } : undefined}>
-        {spent > 0 && <div className="h-full rounded-full bg-brand-600" style={{ width: `${Math.min(1, ratio) * 100}%` }} />}
+        {spent > 0 && <div className="bar-fill h-full rounded-full bg-brand-600" style={{ width: `${Math.min(1, ratio) * 100}%` }} />}
       </div>
       {over && <div className="h-full rounded-full bg-expense" style={{ flexGrow: 1 - 1 / ratio }} />}
     </div>

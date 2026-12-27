@@ -1,7 +1,7 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronLeft, CheckCircle2, AlertCircle, Inbox } from "lucide-react";
+import { ChevronLeft, AlertCircle, Inbox } from "lucide-react";
 import { useApp } from "@/lib/app-data";
 import { formatIDR } from "@/lib/format";
 import { ACCOUNT_KINDS, CATEGORY_ICONS } from "@/lib/constants";
@@ -13,6 +13,38 @@ export function Money({ value, sign, compact, className = "", dots = 7 }) {
     return <span className={`tabular ${className}`} aria-label="Saldo disembunyikan">Rp {"•".repeat(dots)}</span>;
   }
   return <span className={`tabular whitespace-nowrap ${className}`}>{formatIDR(value, { sign, compact })}</span>;
+}
+
+// Lama animasi keluar; sama dengan sheet-down/fade-out (tailwind.config.js) dan reveal-out (globals.css)
+const EXIT_MS = 220;
+
+/**
+ * Menahan isi sebentar setelah `open` jadi false supaya sempat dianimasikan keluar.
+ * Induk biasanya langsung mengosongkan isinya saat menutup, jadi yang ditampilkan adalah isi terakhir.
+ *  - session bertambah tiap kali dibuka: pakai sebagai key agar dibuka lagi = isi baru, walau yang lama belum selesai menutup
+ */
+function useExit(open, content) {
+  const [state, setState] = useState({ open, shown: open, session: 0 });
+  if (state.open !== open) setState({ open, shown: true, session: state.session + (open ? 1 : 0) });
+  const last = useRef(content);
+  useEffect(() => { if (open) last.current = content; });
+  useEffect(() => {
+    if (open) return;
+    const timer = setTimeout(() => { last.current = null; setState((s) => (s.open ? s : { ...s, shown: false })); }, EXIT_MS);
+    return () => clearTimeout(timer);
+  }, [open]);
+  return { shown: open || state.shown, closing: !open, session: state.session, content: open ? content : last.current };
+}
+
+/** Isi yang membuka & menutup halus. Tidak dianimasikan kalau sudah terbuka sejak awal. */
+export function Reveal({ open, className = "", children }) {
+  const { shown, closing, session, content } = useExit(open, children);
+  if (!shown) return null;
+  return (
+    <div key={session} inert={closing ? "" : undefined} className={`reveal ${closing ? "reveal-out" : session ? "reveal-in" : ""} ${className}`}>
+      <div>{content}</div>
+    </div>
+  );
 }
 
 /**
@@ -38,22 +70,25 @@ export function Sheet({ open, onClose, title, children, footer, full = false }) 
     };
   }, [open, onClose]);
 
-  if (!open) return null;
+  const { shown, closing, session, content } = useExit(open, { title, children, footer });
+  if (!shown || !content) return null;
   const panel = full
     ? "h-[calc(100dvh-env(safe-area-inset-top)-10px)] lg:h-auto lg:max-h-[90dvh]"
     : "max-h-[92dvh]";
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center lg:items-center" role="dialog" aria-modal="true" aria-label={title}>
-      <div className="absolute inset-0 animate-fade-in bg-black/35" onClick={onClose} />
-      <div className={`relative flex w-full max-w-md animate-sheet-up flex-col rounded-t-[14px] bg-canvas shadow-float lg:max-w-lg lg:rounded-[14px] ${panel}`}>
+    // Saat menutup: inert + pointer-events-none, jadi halaman di belakang langsung bisa dipakai
+    <div key={session} inert={closing ? "" : undefined} role="dialog" aria-modal={closing ? undefined : "true"} aria-label={content.title}
+      className={`fixed inset-0 z-50 flex items-end justify-center lg:items-center ${closing ? "pointer-events-none" : ""}`}>
+      <div className={`absolute inset-0 bg-black/35 ${closing ? "animate-fade-out" : "animate-fade-in"}`} onClick={onClose} />
+      <div className={`relative flex w-full max-w-md ${closing ? "animate-sheet-down lg:animate-fade-out" : "animate-sheet-up"} flex-col rounded-t-[14px] bg-canvas shadow-float lg:max-w-lg lg:rounded-[14px] ${panel}`}>
         <div className="mx-auto mt-[6px] h-[5px] w-9 rounded-full bg-control lg:hidden" />
         <div className="grid grid-cols-[1fr_auto_1fr] items-center px-4 pb-2 pt-2.5">
           <button onClick={onClose} className="justify-self-start text-[17px] text-brand-600 active:opacity-50">{t("Batal")}</button>
-          <h2 className="max-w-[60vw] truncate text-[17px] font-semibold">{title}</h2>
+          <h2 className="max-w-[60vw] truncate text-[17px] font-semibold">{content.title}</h2>
           <span />
         </div>
-        <div className={`flex-1 overflow-y-auto px-4 no-scrollbar ${footer || full ? "" : "pb-safe"}`}>{children}</div>
-        {footer && <div className="border-t border-line bg-surface/80 px-4 pt-3 pb-safe backdrop-blur-xl">{footer}</div>}
+        <div className={`flex-1 overflow-y-auto px-4 no-scrollbar ${content.footer || full ? "" : "pb-safe"}`}>{content.children}</div>
+        {content.footer && <div className="border-t border-line bg-surface/80 px-4 pt-3 pb-safe backdrop-blur-xl">{content.footer}</div>}
       </div>
     </div>
   );
@@ -157,11 +192,16 @@ export function Toast() {
   const { toast } = useApp();
   if (!toast) return null;
   const err = toast.tone === "err";
-  const Icon = err ? AlertCircle : CheckCircle2;
   return (
     <div key={toast.id} className="pointer-events-none fixed inset-x-0 top-3 z-[60] flex justify-center px-4 pt-safe" role="status">
       <div className="flex animate-pop-in items-center gap-2 rounded-full bg-[#1C1C1E]/85 px-4 py-3 text-[15px] font-medium text-white shadow-float backdrop-blur-xl">
-        <Icon className={`h-5 w-5 ${err ? "text-[#FF6961]" : "text-[#30D158]"}`} /> {toast.message}
+        {err ? <AlertCircle className="h-5 w-5 flex-none text-[#FF6961]" /> : (
+          <svg viewBox="0 0 24 24" className="check-pop h-6 w-6 flex-none" fill="none" aria-hidden="true">
+            <circle cx="12" cy="12" r="11" fill="#30D158" />
+            <path className="check-draw" pathLength="1" d="M7 12.5l3.4 3.4L17 9" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        )}
+        {toast.message}
       </div>
     </div>
   );

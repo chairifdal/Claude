@@ -1,7 +1,7 @@
 "use client";
 import { Fragment } from "react";
 import { Check } from "lucide-react";
-import { CategoryIcon } from "./ui";
+import { CategoryIcon, Reveal } from "./ui";
 
 const COLS = 4;
 
@@ -54,8 +54,8 @@ export default function CategoryPicker({ roots, childrenOf, recent = [], value, 
                   </button>
                 );
               })}
-              {kids.length > 0 && (
-                <div className="col-span-4 my-1 rounded-control bg-raised p-2">
+              <Reveal open={kids.length > 0} className="col-span-4">
+                <div className="my-1 rounded-control bg-raised p-2">
                   <div className="flex flex-wrap gap-1.5">
                     {kids.map((c) => {
                       const active = value === c.id;
@@ -68,7 +68,7 @@ export default function CategoryPicker({ roots, childrenOf, recent = [], value, 
                     })}
                   </div>
                 </div>
-              )}
+              </Reveal>
             </Fragment>
           );
         })}

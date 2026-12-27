@@ -22,7 +22,7 @@ export function goalProgress(a, now = new Date()) {
 export function GoalBar({ p }) {
   return (
     <div className="h-2 overflow-hidden rounded-full bg-rule">
-      {p.ratio > 0 && <div className="h-full rounded-full bg-brand-600" style={{ width: `${p.ratio * 100}%` }} />}
+      {p.ratio > 0 && <div className="bar-fill h-full rounded-full bg-brand-600" style={{ width: `${p.ratio * 100}%` }} />}
     </div>
   );
 }

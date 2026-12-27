@@ -650,7 +650,7 @@ export default function AnalysisPage() {
                           <Money value={v} className="text-[16px] font-semibold" dots={5} />
                         </span>
                         <span className="mt-1.5 block h-1.5 rounded-full bg-rule">
-                          <span className="block h-full rounded-full bg-brand-600" style={{ width: `${(v / data.total) * 100}%` }} />
+                          <span className="bar-fill block h-full rounded-full bg-brand-600" style={{ width: `${(v / data.total) * 100}%` }} />
                         </span>
                       </span>
                       <span className="tabular w-10 text-right text-[13px] text-ink-soft">{Math.round((v / data.total) * 100)}%</span>
@@ -773,7 +773,7 @@ function FlowBars({ income, roots, spent }) {
     <span className="block space-y-2 pt-2">
       <span className="flex items-center gap-2">
         <ArrowDown className="h-3.5 w-3.5 flex-none text-ink-soft" />
-        <span className="block h-4 flex-1"><span className="block h-full rounded-[5px] bg-[#30B0C7]" style={{ width: `${(income / max) * 100}%` }} /></span>
+        <span className="block h-4 flex-1"><span className="bar-fill block h-full rounded-[5px] bg-[#30B0C7]" style={{ width: `${(income / max) * 100}%` }} /></span>
       </span>
       <span className="flex items-center gap-2">
         <ArrowUp className="h-3.5 w-3.5 flex-none text-ink-soft" />
@@ -792,7 +792,7 @@ function PaceBar({ rate, pace, color, big }) {
   return (
     <span className={`relative block ${big ? "pt-1" : "pt-3"}`}>
       <span className={`block overflow-hidden rounded-full bg-rule ${big ? "h-3" : "h-2.5"}`}>
-        <span className="block h-full rounded-full" style={{ width: `${w * 100}%`, background: color }} />
+        <span className="bar-fill block h-full rounded-full" style={{ width: `${w * 100}%`, background: color }} />
       </span>
       {rate !== null && pace > 0 && pace < 1 && (
         <i className="absolute -bottom-1 w-[2px] rounded-full bg-ink" style={{ left: `calc(${pace * 100}% - 1px)`, top: big ? 0 : 8 }} aria-hidden="true" />
@@ -807,7 +807,7 @@ function RateBar({ rate, color, label, max = 0.5 }) {
   return (
     <span className="block pt-3">
       <span className="block h-3 overflow-hidden rounded-full bg-rule">
-        <span className="block h-full rounded-full" style={{ width: `${w * 100}%`, background: color }} />
+        <span className="bar-fill block h-full rounded-full" style={{ width: `${w * 100}%`, background: color }} />
       </span>
       <span className="mt-1.5 flex justify-between text-[11px] text-ink-soft"><span>0%</span><span className="truncate px-1">{label}</span><span>{Math.round(max * 100)}%</span></span>
     </span>
@@ -834,7 +834,7 @@ function CategoryList({ groups, total, qs, kind = "expense" }) {
                 </span>
               </div>
               <div className="mt-1.5 h-1.5 rounded-full bg-rule">
-                <div className="h-full rounded-full" style={{ width: `${(g.total / max) * 100}%`, background: g.cat?.color || "#06B6D4" }} />
+                <div className="bar-fill h-full rounded-full" style={{ width: `${(g.total / max) * 100}%`, background: g.cat?.color || "#06B6D4" }} />
               </div>
             </div>
             <ChevronRight className="h-4 w-4 flex-none text-ink-mute" />

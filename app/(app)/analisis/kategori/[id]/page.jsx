@@ -134,7 +134,7 @@ export default function CategoryDetail() {
                 </div>
                 <div className="mt-2 flex h-2 gap-0.5">
                   <div className="h-full flex-1 overflow-hidden rounded-full bg-rule" style={budgetSpent > budget.amount ? { flexGrow: budget.amount / budgetSpent } : undefined}>
-                    <div className="h-full rounded-full bg-brand-600" style={{ width: `${Math.min(1, budgetSpent / budget.amount) * 100}%` }} />
+                    <div className="bar-fill h-full rounded-full bg-brand-600" style={{ width: `${Math.min(1, budgetSpent / budget.amount) * 100}%` }} />
                   </div>
                   {budgetSpent > budget.amount && <div className="h-full rounded-full bg-expense" style={{ flexGrow: 1 - budget.amount / budgetSpent }} />}
                 </div>
@@ -181,7 +181,7 @@ export default function CategoryDetail() {
                       <span className="flex-none"><Money value={s.total} className="text-[16px] font-medium" dots={5} />
                         <span className="tabular ml-2 inline-block w-10 text-right text-[14px] text-ink-soft">{Math.round((s.total / d.total) * 100)}%</span></span>
                     </div>
-                    <div className="mt-1.5 h-1.5 rounded-full bg-rule"><div className="h-full rounded-full" style={{ width: `${(s.total / maxSub) * 100}%`, background: s.color || cat.color || ACCENT }} /></div>
+                    <div className="mt-1.5 h-1.5 rounded-full bg-rule"><div className="bar-fill h-full rounded-full" style={{ width: `${(s.total / maxSub) * 100}%`, background: s.color || cat.color || ACCENT }} /></div>
                   </li>
                 ))}
               </ul>

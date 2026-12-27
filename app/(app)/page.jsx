@@ -210,7 +210,7 @@ export default function HomePage() {
             <p className="text-[14px] capitalize text-ink-soft">{cycle.label(new Date(), !cycle.isCalendar)}</p>
             {topRoots.length ? (
               <>
-                <div className="mt-4 flex h-3 gap-0.5 overflow-hidden rounded-full">
+                <div className="bar-fill mt-4 flex h-3 gap-0.5 overflow-hidden rounded-full">
                   {m.roots.map((r) => <div key={r.id} style={{ width: `${(r.total / m.expense) * 100}%`, background: r.cat.color || "#8E8E93" }} className="min-w-[4px]" />)}
                 </div>
                 <ul className="mt-3">
@@ -224,7 +224,7 @@ export default function HomePage() {
                             <Money value={r.total} className="flex-none text-[16px] font-semibold" dots={5} />
                           </div>
                           <div className="mt-1.5 h-1.5 rounded-full bg-rule">
-                            <div className="h-full rounded-full" style={{ width: `${(r.total / maxRoot) * 100}%`, background: r.cat.color || "#8E8E93" }} />
+                            <div className="bar-fill h-full rounded-full" style={{ width: `${(r.total / maxRoot) * 100}%`, background: r.cat.color || "#8E8E93" }} />
                           </div>
                         </div>
                       </Link>
@@ -326,7 +326,7 @@ function BudgetCard({ rows, start, end, daysLeft }) {
       </div>
       <div className="relative mt-2">
         <div className="h-2 overflow-hidden rounded-full bg-rule">
-          <div className="h-full rounded-full" style={{ width: `${Math.min(1, r.rate) * 100}%`, background: stateColor }} />
+          <div className="bar-fill h-full rounded-full" style={{ width: `${Math.min(1, r.rate) * 100}%`, background: stateColor }} />
         </div>
         {r.pace > 0 && r.pace < 1 && <i className="absolute -top-1 -bottom-1 w-[2px] rounded-full bg-ink" style={{ left: `calc(${r.pace * 100}% - 1px)` }} aria-hidden="true" />}
       </div>
@@ -342,7 +342,7 @@ function BudgetCard({ rows, start, end, daysLeft }) {
                   <span className="tabular flex-none text-[13px] text-ink-soft">{Math.round(rr * 100)}%</span>
                 </span>
                 <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-rule">
-                  <span className="block h-full rounded-full" style={{ width: `${Math.min(1, rr) * 100}%`, background: tone(rr) }} />
+                  <span className="bar-fill block h-full rounded-full" style={{ width: `${Math.min(1, rr) * 100}%`, background: tone(rr) }} />
                 </span>
                 {x.daily && x.daily.today !== null && (
                   <span className="mt-1 block text-[12px] text-ink-soft">
