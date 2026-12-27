@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { Check, Loader2, Archive, Trash2, Upload, X, Search } from "lucide-react";
 import { useApp } from "@/lib/app-data";
 import { ACCOUNT_COLORS, ACCOUNT_KINDS, INSTRUMENTS } from "@/lib/constants";
-import { amountToInput, parseAmount } from "@/lib/format";
+import { amountToInput, parseAmount, formatIDR } from "@/lib/format";
 import { Sheet, Switch, BrandTile, Segmented, PlainTextField } from "./ui";
 import { BRANDS, BRAND_GROUPS } from "@/lib/brands";
 import { BankCard } from "./BankCard";
@@ -32,6 +32,8 @@ function AccountForm({ account }) {
   const [defaultCat, setDefaultCat] = useState(account?.default_category_id || "");
   const [unit, setUnit] = useState(account?.unit || "money");
   const [initialQty, setInitialQty] = useState(gramToInput(account?.initial_qty));
+  // Emas dalam gram: modal (total harga beli saldo awal) disimpan di initial_balance, terpisah dari harga terkini
+  const [cost, setCost] = useState(account?.unit === "gram" && Number(account.initial_balance) > 0 ? amountToInput(account.initial_balance) : "");
   const [unitPrice, setUnitPrice] = useState(account?.unit_price ? amountToInput(account.unit_price) : "");
   const [limit, setLimit] = useState(account?.credit_limit ? amountToInput(account.credit_limit) : "");
   const [dueDay, setDueDay] = useState(account?.due_day || "");
@@ -87,7 +89,9 @@ function AccountForm({ account }) {
 
   const shownBrands = BRANDS.filter((b) => (brandQuery.trim() ? b.name.toLowerCase().includes(brandQuery.trim().toLowerCase()) : b.group === brandGroup));
   // Emas dalam gram: saldo awal Rupiah (modal) = gram awal × harga per gram
-  const initialValue = gram ? Math.round(parseGram(initialQty) * parseAmount(unitPrice)) : parseAmount(initial) * (negative || isCredit ? -1 : 1);
+  const gramValue = Math.round(parseGram(initialQty) * parseAmount(unitPrice));
+  // Modal emas: yang diisi sendiri; kalau kosong, gram × harga per gram saat ini (hanya sebagai titik awal)
+  const initialValue = gram ? (parseAmount(cost) > 0 ? parseAmount(cost) : gramValue) : parseAmount(initial) * (negative || isCredit ? -1 : 1);
 
   async function save() {
     if (!name.trim()) return;
@@ -145,7 +149,7 @@ function AccountForm({ account }) {
     refresh(); closeAccount(); router.push("/dompet");
   }
 
-  const preview = { name: name || t("Nama akun"), kind, color, icon, balance: initialValue, instrument, unit: gram ? "gram" : "money", qty_balance: parseGram(initialQty), unit_price: parseAmount(unitPrice), credit_limit: parseAmount(limit), my_role: "owner", owner_id: user?.id, member_count: account?.member_count || 0 };
+  const preview = { name: name || t("Nama akun"), kind, color, icon, balance: gram ? gramValue : initialValue, instrument, unit: gram ? "gram" : "money", qty_balance: parseGram(initialQty), unit_price: parseAmount(unitPrice), credit_limit: parseAmount(limit), my_role: "owner", owner_id: user?.id, member_count: account?.member_count || 0 };
 
   return (
     <div className="space-y-6 pb-6">
@@ -291,6 +295,16 @@ function AccountForm({ account }) {
             <AmountInput id="wl-price" value={unitPrice} onChange={setUnitPrice} />
           </div>
           <p className="col-span-2 -mt-1 pl-1 text-[13px] text-ink-soft">{t("Perbarui harga per gram kapan saja supaya nilai emasmu mengikuti harga terkini.")}</p>
+          <div className="col-span-2 min-w-0">
+            <label htmlFor="wl-cost" className="label">{t("Modal (total harga beli)")}</label>
+            <AmountInput id="wl-cost" value={cost} onChange={setCost} />
+            <p className="mt-2 pl-1 text-[13px] leading-snug text-ink-soft">
+              {t("Total uang yang kamu keluarkan untuk saldo awal ini. Tidak berubah saat harga per gram diperbarui.")}
+              {gramValue > 0 && parseAmount(cost) > 0 && (
+                <> {t("Untung/rugi sekarang:")} <span className={gramValue - parseAmount(cost) >= 0 ? "font-semibold text-income" : "font-semibold text-expense"}>{formatIDR(gramValue - parseAmount(cost), { sign: true })}</span></>
+              )}
+            </p>
+          </div>
         </div>
       ) : (
       <div>
