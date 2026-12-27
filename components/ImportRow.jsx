@@ -80,6 +80,13 @@ export function ImportRow({ it, cats, counterAccounts, onChange }) {
               <Clock className="h-3.5 w-3.5" /> {t("Kategori dipilih dari jam transaksi ({time})", { time: timeLabel(it.date) })}
             </p>
           )}
+          {it.reason === "invest" && !locked && it.action === "transfer" && (
+            <p className="mt-2 text-[13px] text-ink-soft">
+              {it.fundingId
+                ? t("Investasi: dana dari pocket {pocket}.", { pocket: counterAccounts.find((a) => a.id === it.fundingId)?.name || "" })
+                : it.counterId ? t("Investasi: dicatat sebagai transfer, bukan pengeluaran.") : t("Investasi: pilih akun investasi tujuannya.")}
+            </p>
+          )}
           {it.reason === "own-unmatched" && !locked && it.action !== "transfer" && (
             <p className="mt-2 text-[13px] text-ink-soft">{t("Dari/ke rekening atas namamu sendiri. Pilih Transfer kalau rekening itu juga ada di aplikasi.")}</p>
           )}

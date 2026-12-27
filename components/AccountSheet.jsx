@@ -21,13 +21,14 @@ export default function AccountSheet() {
 
 function AccountForm({ account }) {
   const router = useRouter();
-  const { supabase, user, closeAccount, notify, refresh, t } = useApp();
+  const { supabase, user, accounts, closeAccount, notify, refresh, t } = useApp();
   const [name, setName] = useState(account?.name || "");
   const [kind, setKind] = useState(account?.kind || "bank");
   const [color, setColor] = useState(account?.color || ACCOUNT_COLORS[0]);
   const [initial, setInitial] = useState(account ? amountToInput(Math.abs(account.initial_balance)) : "");
   const [negative, setNegative] = useState(account ? account.initial_balance < 0 : false);
   const [instrument, setInstrument] = useState(account?.instrument || "");
+  const [funding, setFunding] = useState(account?.funding_account_id || "");
   const [unit, setUnit] = useState(account?.unit || "money");
   const [initialQty, setInitialQty] = useState(gramToInput(account?.initial_qty));
   const [unitPrice, setUnitPrice] = useState(account?.unit_price ? amountToInput(account.unit_price) : "");
@@ -103,12 +104,15 @@ function AccountForm({ account }) {
         unit_price: gram && parseAmount(unitPrice) > 0 ? parseAmount(unitPrice) : null,
         initial_qty: gram ? parseGram(initialQty) : 0,
       } : {}),
+      // Sumber dana (migrasi 013) juga hanya dikirim bila dipakai
+      ...(isInvest && funding ? { funding_account_id: funding } : account?.funding_account_id ? { funding_account_id: null } : {}),
     };
     const { error } = account
       ? await supabase.from("accounts").update(payload).eq("id", account.id)
       : await supabase.from("accounts").insert({ ...payload, owner_id: user.id });
     setBusy(false);
     if (error) {
+      if (/funding_account_id/i.test(error.message)) return notify(t("Jalankan migrasi database 013 dulu untuk menyimpan sumber dana."), "err");
       const missing = /instrument|unit_price|initial_qty|column/i.test(error.message);
       return notify(missing ? t("Jalankan migrasi database 010 dulu untuk menyimpan instrumen investasi.") : error.message, "err");
     }
@@ -178,6 +182,15 @@ function AccountForm({ account }) {
                 </button>
               );
             })}
+          </div>
+          <div className="mt-4">
+            <label htmlFor="wl-funding" className="label">{t("Dana dari pocket")} <span className="font-normal normal-case tracking-normal">({t("opsional")})</span></label>
+            <select id="wl-funding" className="field h-11 w-full px-3 text-[16px]" value={funding} onChange={(e) => setFunding(e.target.value)}>
+              <option value="">{t("Tidak ada")}</option>
+              {accounts.filter((a) => a.id !== account?.id && a.kind !== "investment" && a.kind !== "credit" && (!a.archived || a.id === funding) && a.owner_id === user?.id)
+                .map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+            </select>
+            <p className="mt-2 pl-1 text-[13px] leading-snug text-ink-soft">{t("Saat impor, pembayaran ke platform investasi (mis. Bibit) dicatat ke akun ini kalau sebelumnya pocket ini memindahkan uang ke Main.")}</p>
           </div>
           {instrument === "gold" && (
             <div className="mt-3">
