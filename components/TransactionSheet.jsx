@@ -71,6 +71,16 @@ function TxForm({ init }) {
       .then(({ data }) => { if (live && data) setRecentIds([...new Set(data.map((r) => r.category_id))]); });
     return () => { live = false; };
   }, [supabase, type]);
+  // Akun yang baru dipakai untuk jenis catatan ini (asal) dan tujuan transfer terakhir
+  const [recentAcc, setRecentAcc] = useState({ from: [], to: [] });
+  useEffect(() => {
+    let live = true;
+    supabase.from("transactions").select("account_id,to_account_id").eq("type", type).eq("is_adjustment", false)
+      .order("occurred_at", { ascending: false }).limit(60)
+      .then(({ data }) => { if (live && data) setRecentAcc({ from: data.map((r) => r.account_id), to: data.map((r) => r.to_account_id).filter(Boolean) }); });
+    return () => { live = false; };
+  }, [supabase, type]);
+
   const recent = useMemo(() => {
     const own = new Set(kindCats.map((c) => c.id));
     const def = type === "expense" && from?.default_category_id;
@@ -199,9 +209,9 @@ function TxForm({ init }) {
         </div>
       </div>
 
-      <AccountPicker id="tx-from" label={type === "transfer" ? t("Dari akun") : t("Akun")} accounts={sources} value={accountId} onChange={setAccountId} />
+      <AccountPicker id="tx-from" label={type === "transfer" ? t("Dari akun") : t("Akun")} accounts={sources} value={accountId} onChange={setAccountId} recentIds={recentAcc.from} />
       {type === "transfer" && (
-        <AccountPicker id="tx-to" label={t("Ke akun")} accounts={destinations} value={toAccountId} onChange={setToAccountId} placeholder={t("Pilih akun tujuan")} />
+        <AccountPicker id="tx-to" label={t("Ke akun")} accounts={destinations} value={toAccountId} onChange={setToAccountId} placeholder={t("Pilih akun tujuan")} recentIds={recentAcc.to.filter((x) => x !== accountId)} />
       )}
       {gramAcc && (
         <div>
